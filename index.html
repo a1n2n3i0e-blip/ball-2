@@ -1,0 +1,2465 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>樂樂棒全情境守備跑位＋跑壘解說員互動教學板</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Noto Sans TC 字體，確保教室大螢幕投影清晰易讀 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      background-color: #f0f9ff;
+      color: #0f172a;
+    }
+
+    /* 傳球紅線流動動畫 */
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -28; }
+    }
+    .throw-arrow-anim {
+      stroke-dasharray: 10 6;
+      animation: dashFlow 0.65s linear infinite;
+    }
+
+    /* 隨堂小考目標脈衝動畫 */
+    @keyframes pulseRing {
+      0%   { transform: scale(0.88); opacity: 0.95; }
+      50%  { transform: scale(1.24); opacity: 0.4; }
+      100% { transform: scale(0.88); opacity: 0.95; }
+    }
+    .quiz-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseRing 1.15s ease-in-out infinite;
+    }
+
+    /* 對話氣泡彈出動畫 */
+    @keyframes popIn {
+      0%   { transform: scale(0.5); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .speech-pop {
+      transform-box: fill-box;
+      transform-origin: bottom center;
+      animation: popIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* 解說員說話聲波動畫 */
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.4); opacity: 0.5; }
+      50%      { transform: scaleY(1.25); opacity: 1; }
+    }
+    .speaking .sound-bar-1 { animation: wavePulse 0.45s ease-in-out infinite; }
+    .speaking .sound-bar-2 { animation: wavePulse 0.45s ease-in-out 0.15s infinite; }
+    .speaking .sound-bar-3 { animation: wavePulse 0.45s ease-in-out 0.30s infinite; }
+
+    /* 隱藏捲軸但保留橫向滑動 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== 頂部導覽列 ==================== -->
+  <header class="bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-amber-400 text-slate-900 flex items-center justify-center text-2xl font-black shadow-md shrink-0">
+          ⚾
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-black tracking-wide leading-tight">
+            國小樂樂棒・守備跑位＋跑壘解說員教學板
+          </h1>
+          <p class="text-xs sm:text-sm text-emerald-100 font-medium">
+            🎙️ 國語語音即時播報｜16大實戰情境｜跑壘法則剖析｜隨堂小考模式
+          </p>
+        </div>
+      </div>
+
+      <!-- 雙主分頁切換 -->
+      <div class="flex bg-black/20 p-1 rounded-xl gap-1 w-full sm:w-auto">
+        <button id="tab-animation" onclick="switchMainView('animation')"
+          class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm sm:text-base font-black transition-all bg-white text-emerald-800 shadow">
+          🎬 守備跑位與跑壘解說
+        </button>
+        <button id="tab-plan" onclick="switchMainView('plan')"
+          class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm sm:text-base font-black transition-all text-white hover:bg-white/15">
+          📋 賽前課表與跑壘心法
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 分頁 1：守備跑位與跑壘解說 ==================== -->
+  <main id="view-animation" class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 flex flex-col gap-3.5">
+
+    <!-- 4 大類別篩選列 + 16 情境按鈕列 -->
+    <section class="bg-white rounded-2xl shadow-sm border border-sky-200 p-3 flex flex-col gap-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5" id="category-filters"></div>
+
+        <!-- 隨堂小考計分板 -->
+        <div id="quiz-scoreboard" class="hidden items-center gap-2 bg-amber-100 border-2 border-amber-400 px-3 py-1 rounded-xl text-amber-950 font-black text-sm">
+          <span>🏆 小考得分：</span>
+          <span id="score-correct" class="text-emerald-700 text-base">0</span>
+          <span class="text-slate-400">/</span>
+          <span id="score-total" class="text-slate-700">0</span>
+          <button onclick="resetQuizScore()" class="ml-1 text-xs px-2 py-0.5 rounded bg-amber-200 hover:bg-amber-300">歸零</button>
+        </div>
+      </div>
+
+      <!-- 16 情境橫向選單 -->
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="scenario-tabs"></div>
+    </section>
+
+    <!-- 主體分割區：左側球場＋解說員播報台 + 右側跑壘/守備分析面板 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- 左側：互動球場 + 熱血解說員播報台 + 播放控制列 -->
+      <div class="lg:col-span-7 xl:col-span-8 flex flex-col gap-3">
+
+        <!-- 1. 互動棒球場容器 -->
+        <div class="bg-slate-900 rounded-3xl shadow-xl border-4 border-slate-800 overflow-hidden relative">
+          <!-- 紙花特效 Canvas -->
+          <canvas id="confetti-canvas" class="pointer-events-none absolute inset-0 w-full h-full z-30"></canvas>
+
+          <!-- 隨堂小考提問橫幅 -->
+          <div id="quiz-banner" class="hidden absolute top-3 left-3 right-3 z-20 bg-amber-400 text-slate-950 px-4 py-2.5 rounded-2xl shadow-xl border-2 border-white flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="text-2xl shrink-0">🙋‍♂️</span>
+              <div>
+                <div id="quiz-question-text" class="font-black text-sm sm:text-base leading-tight">隨堂小考</div>
+                <div class="text-xs font-bold text-amber-950 mt-0.5">請點選球場上發光閃爍的目標圓圈！</div>
+              </div>
+            </div>
+            <button onclick="skipQuizAndPlay()" class="px-3 py-1.5 bg-slate-900 text-white text-xs sm:text-sm font-black rounded-xl hover:bg-slate-700 shrink-0">
+              看解答 ▶
+            </button>
+          </div>
+
+          <!-- 隨堂小考回饋訊息框 -->
+          <div id="quiz-feedback" class="hidden absolute bottom-14 left-3 right-3 z-20 px-4 py-3 rounded-2xl shadow-xl border-2 font-black text-sm sm:text-base flex items-center justify-between gap-3">
+            <span id="quiz-feedback-text"></span>
+            <button onclick="hideQuizFeedback()" class="px-2.5 py-1 rounded-lg bg-black/15 hover:bg-black/25 text-xs shrink-0">關閉</button>
+          </div>
+
+          <!-- SVG 棒球場 -->
+          <div class="w-full aspect-[600/520] max-h-[58vh] mx-auto flex items-center justify-center bg-[#1b5e20]">
+            <svg id="field-svg" viewBox="0 0 600 520" class="w-full h-full select-none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <radialGradient id="outfieldGrad" cx="50%" cy="85%" r="82%">
+                  <stop offset="0%" stop-color="#43a047" />
+                  <stop offset="65%" stop-color="#2e7d32" />
+                  <stop offset="100%" stop-color="#1b5e20" />
+                </radialGradient>
+                <radialGradient id="infieldDirt" cx="50%" cy="55%" r="55%">
+                  <stop offset="0%" stop-color="#e5ad76" />
+                  <stop offset="100%" stop-color="#c68642" />
+                </radialGradient>
+                <linearGradient id="innerGrass" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#4caf50" />
+                  <stop offset="100%" stop-color="#388e3c" />
+                </linearGradient>
+
+                <!-- 五色戰術箭頭 -->
+                <marker id="arrowRed" markerWidth="9" markerHeight="9" refX="7" refY="3.5" orient="auto">
+                  <polygon points="0 0, 9 3.5, 0 7" fill="#ef4444" stroke="#ffffff" stroke-width="0.7" />
+                </marker>
+                <marker id="arrowBlue" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                  <polygon points="0 0, 8 3, 0 6" fill="#38bdf8" />
+                </marker>
+                <marker id="arrowYellow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                  <polygon points="0 0, 8 3, 0 6" fill="#facc15" />
+                </marker>
+                <marker id="arrowGreen" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                  <polygon points="0 0, 8 3, 0 6" fill="#4ade80" />
+                </marker>
+                <marker id="arrowOrange" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                  <polygon points="0 0, 8 3, 0 6" fill="#fb923c" />
+                </marker>
+
+                <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#000000" flood-opacity="0.45" />
+                </filter>
+              </defs>
+
+              <!-- 外野草皮 -->
+              <rect x="0" y="0" width="600" height="520" fill="url(#outfieldGrad)" />
+              <g opacity="0.1" fill="#ffffff">
+                <path d="M 300 465 L 40 150 A 380 380 0 0 1 170 60 Z" />
+                <path d="M 300 465 L 300 20 A 380 380 0 0 1 430 60 Z" />
+                <path d="M 300 465 L 560 150 A 380 380 0 0 0 430 60 Z" />
+              </g>
+              <!-- 全壘打線 -->
+              <path d="M 30 195 A 375 375 0 0 1 570 195" fill="none" stroke="#fef08a" stroke-width="3.5" stroke-dasharray="10 6" opacity="0.6" />
+
+              <!-- 內野紅土 -->
+              <path d="M 300 480 L 115 295 A 210 210 0 0 1 485 295 Z" fill="url(#infieldDirt)" stroke="#b07032" stroke-width="2" />
+              <!-- 內野草皮 -->
+              <polygon points="300,210 415,325 300,440 185,325" fill="url(#innerGrass)" />
+
+              <!-- 投手板 -->
+              <circle cx="300" cy="325" r="18" fill="#d49556" stroke="#b07032" stroke-width="2" />
+              <rect x="290" y="323" width="20" height="4.5" rx="1" fill="#ffffff" />
+
+              <!-- 界外線 -->
+              <line x1="300" y1="465" x2="30" y2="195" stroke="#ffffff" stroke-width="3.5" opacity="0.95" />
+              <line x1="300" y1="465" x2="570" y2="195" stroke="#ffffff" stroke-width="3.5" opacity="0.95" />
+
+              <!-- 5公尺有效線 -->
+              <path d="M 243 408 A 80 80 0 0 1 357 408" fill="none" stroke="#fef08a" stroke-width="2.8" stroke-dasharray="6 4" />
+              <text x="300" y="399" text-anchor="middle" fill="#fef08a" font-size="10.5" font-weight="900">5公尺有效線</text>
+
+              <!-- 本壘板 -->
+              <circle cx="300" cy="465" r="23" fill="#d49556" />
+              <polygon points="300,475 291,466 291,458 309,458 309,466" fill="#ffffff" stroke="#334155" stroke-width="1.5" />
+
+              <!-- 二壘包 & 三壘包 -->
+              <rect x="291" y="176" width="18" height="18" transform="rotate(45 300 185)" fill="#ffffff" stroke="#334155" stroke-width="1.5" />
+              <rect x="151" y="316" width="18" height="18" transform="rotate(45 160 325)" fill="#ffffff" stroke="#334155" stroke-width="1.5" />
+
+              <!-- 一壘雙色安全壘包 (白=守備 / 橘=跑壘安全壘) -->
+              <g transform="translate(440, 325)">
+                <rect x="-15" y="-9" width="15" height="18" rx="2" fill="#ffffff" stroke="#334155" stroke-width="1.5" />
+                <rect x="0" y="-9" width="15" height="18" rx="2" fill="#f97316" stroke="#7c2d12" stroke-width="1.5" />
+              </g>
+              <text x="458" y="352" text-anchor="middle" fill="#fff7ed" font-size="10" font-weight="800">雙色壘包(白守/橘跑)</text>
+
+              <!-- 壘包名稱 -->
+              <text x="300" y="162" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="900">二壘</text>
+              <text x="132" y="330" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="900">三壘</text>
+              <text x="300" y="504" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="900">本壘</text>
+
+              <!-- 動態圖層 -->
+              <g id="layer-trails"></g>
+              <g id="layer-quiz-targets" class="hidden"></g>
+              <g id="layer-players"></g>
+
+              <!-- 樂樂棒球 -->
+              <g id="layer-ball" filter="url(#dropShadow)">
+                <circle id="ball-glow" cx="300" cy="465" r="11" fill="#ef4444" opacity="0.35" />
+                <circle id="ball-circle" cx="300" cy="465" r="7.5" fill="#ffffff" stroke="#dc2626" stroke-width="2.2" />
+              </g>
+
+              <!-- 場上簡短喊聲氣泡 -->
+              <g id="layer-bubbles"></g>
+            </svg>
+          </div>
+
+          <!-- 戰術路線圖例與顯示開關 -->
+          <div class="bg-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-100 font-bold">
+            <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+              <span class="flex items-center gap-1"><span class="w-3.5 h-1 bg-red-500 inline-block rounded"></span>球路/傳球</span>
+              <span class="flex items-center gap-1"><span class="w-3.5 h-1 border-b-2 border-dashed border-sky-400 inline-block"></span>補壘包</span>
+              <span class="flex items-center gap-1"><span class="w-3.5 h-1 border-b-2 border-dashed border-yellow-400 inline-block"></span>轉傳</span>
+              <span class="flex items-center gap-1"><span class="w-3.5 h-1 border-b-2 border-dotted border-green-400 inline-block"></span>後方補位</span>
+              <span class="flex items-center gap-1"><span class="w-3.5 h-1 border-b-2 border-dashed border-orange-400 inline-block"></span>跑壘路線</span>
+            </div>
+            <button id="btn-toggle-routes" onclick="toggleRoutesVisibility()"
+              class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-black text-amber-300 border border-slate-600 transition shrink-0">
+              👁️ 路線顯示：開
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. 🎙️ 熱血解說員播報台 (文字同步 + Web Speech API 國語語音) -->
+        <section id="commentator-box" class="bg-gradient-to-r from-amber-50 via-orange-50 to-yellow-50 rounded-3xl shadow-md border-2 border-amber-300 p-3.5 sm:p-4 flex flex-col gap-2.5">
+          <!-- 頂部控制列：解說員頭像 + 標籤 + 語音開關/語速/重聽 -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <!-- 可愛體育老師/棒球主播 SVG 頭像 -->
+              <div id="avatar-wrap" class="relative w-12 h-12 rounded-2xl bg-sky-500 border-2 border-white shadow flex items-center justify-center shrink-0 overflow-hidden">
+                <svg viewBox="0 0 64 64" class="w-11 h-11">
+                  <!-- 棒球帽 -->
+                  <path d="M14 26 C14 14, 50 14, 50 26 Z" fill="#ef4444" />
+                  <path d="M44 22 L58 26 L44 28 Z" fill="#dc2626" />
+                  <circle cx="32" cy="14" r="3" fill="#facc15" />
+                  <!-- 臉 -->
+                  <circle cx="32" cy="34" r="14" fill="#fde68a" />
+                  <!-- 眼睛與笑容 -->
+                  <circle cx="27" cy="32" r="2.2" fill="#0f172a" />
+                  <circle cx="37" cy="32" r="2.2" fill="#0f172a" />
+                  <path d="M26 38 Q32 44 38 38" fill="none" stroke="#9a3412" stroke-width="2.5" stroke-linecap="round" />
+                  <!-- 麥克風 -->
+                  <line x1="48" y1="42" x2="40" y2="41" stroke="#334155" stroke-width="2.5" />
+                  <circle cx="39" cy="41" r="3" fill="#0f172a" />
+                </svg>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-black text-base sm:text-lg text-orange-950">🎙️ 熱血體育主播・跑壘解說</span>
+                  <!-- 動態說話聲波 -->
+                  <span id="speaking-wave" class="inline-flex items-end gap-0.5 h-4">
+                    <span class="sound-bar-1 w-1 h-2 bg-orange-500 rounded-full"></span>
+                    <span class="sound-bar-2 w-1 h-3.5 bg-amber-500 rounded-full"></span>
+                    <span class="sound-bar-3 w-1 h-2.5 bg-orange-500 rounded-full"></span>
+                  </span>
+                </div>
+                <!-- 跑壘法則標籤區 -->
+                <div id="rule-tags" class="flex flex-wrap items-center gap-1.5 mt-0.5"></div>
+              </div>
+            </div>
+
+            <!-- 語音控制按鈕群 -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btn-tts-toggle" onclick="toggleTTS()"
+                class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black shadow-sm transition">
+                🔊 語音解說：開
+              </button>
+              <button id="btn-tts-rate" onclick="toggleTTSRate()"
+                class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-amber-950 border border-amber-300 text-xs sm:text-sm font-bold transition">
+                🐢 語速：正常
+              </button>
+              <button onclick="replayCurrentVoice()"
+                class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-black shadow-sm transition">
+                🔁 重聽本段
+              </button>
+            </div>
+          </div>
+
+          <!-- 大字體即時解說氣泡框 -->
+          <div class="bg-white rounded-2xl p-3.5 sm:p-4 border-2 border-amber-200 shadow-inner">
+            <div id="commentator-stage-label" class="text-xs sm:text-sm font-black text-orange-600 mb-1">
+              【階段一：擊球瞬間】
+            </div>
+            <p id="commentator-text" class="text-base sm:text-lg font-bold text-slate-900 leading-relaxed"></p>
+          </div>
+        </section>
+
+        <!-- 3. 教室投影分步播放控制列 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-sky-200 p-3 sm:p-4 flex flex-col gap-3">
+          <!-- 3 階段進度按鈕 -->
+          <div class="grid grid-cols-3 gap-2" id="step-indicators"></div>
+
+          <!-- 播放、分步、慢速、隨堂小考 -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-play-pause" onclick="togglePlay()"
+                class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm sm:text-base shadow-sm transition flex items-center gap-1.5">
+                <span id="play-icon">▶</span> <span id="play-text">播放全部</span>
+              </button>
+              <button onclick="replayScenario()"
+                class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm sm:text-base transition">
+                ↺ 重播
+              </button>
+              <div class="flex items-center bg-slate-100 rounded-xl p-1">
+                <button onclick="prevStep()" class="px-2.5 py-1.5 rounded-lg hover:bg-white text-slate-700 font-bold text-sm transition">◀ 上階段</button>
+                <button onclick="nextStep()" class="px-2.5 py-1.5 rounded-lg hover:bg-white text-slate-700 font-bold text-sm transition">下階段 ▶</button>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button id="btn-speed" onclick="toggleSpeed()"
+                class="px-3 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-sm transition">
+                🐢 動畫慢速 (0.5x)
+              </button>
+              <button id="btn-quiz" onclick="toggleQuizMode()"
+                class="px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border-2 border-amber-300 font-black text-sm transition flex items-center gap-1.5">
+                <span>🎯</span> <span id="quiz-btn-text">隨堂小考：關</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右側：情境標題 + 雙子分頁（跑壘狀況剖析 / 全隊9人任務）+ 戰術口訣 -->
+      <aside class="lg:col-span-5 xl:col-span-4 flex flex-col gap-3">
+
+        <!-- 情境標題卡 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-sky-200 p-4 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="badge-category" class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">一壘有人</span>
+            <span id="badge-step-num" class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-800 text-xs font-black">階段 1 / 3</span>
+          </div>
+          <h2 id="panel-title" class="text-lg sm:text-xl font-black text-slate-900 leading-snug"></h2>
+          <div class="bg-gradient-to-r from-amber-400 to-orange-400 rounded-xl p-2.5 text-slate-950 shadow-sm">
+            <div class="text-xs font-black mb-0.5">📢 全班大聲唸・跑壘與守備口訣</div>
+            <p id="panel-chant" class="text-sm sm:text-base font-black bg-white/90 rounded-lg px-2.5 py-1.5 text-orange-950 text-center"></p>
+          </div>
+        </div>
+
+        <!-- 雙子分頁切換面板 (不擁擠) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-sky-200 overflow-hidden flex flex-col">
+          <div class="grid grid-cols-2 bg-slate-100 p-1.5 gap-1.5 border-b border-slate-200">
+            <button id="subtab-baserunning" onclick="switchRightSubTab('baserunning')"
+              class="py-2 px-2 rounded-xl text-sm font-black transition-all bg-orange-500 text-white shadow">
+              🏃 跑壘狀況剖析
+            </button>
+            <button id="subtab-defense" onclick="switchRightSubTab('defense')"
+              class="py-2 px-2 rounded-xl text-sm font-black transition-all text-slate-600 hover:bg-white">
+              🛡️ 全隊 9 人任務
+            </button>
+          </div>
+
+          <!-- 子分頁 A：跑壘狀況剖析 -->
+          <div id="subpanel-baserunning" class="p-4 flex flex-col gap-3">
+            <!-- JS 動態生成每位跑壘員的強迫進壘、正確動作與地雷提醒 -->
+          </div>
+
+          <!-- 子分頁 B：全隊 9 人任務 -->
+          <div id="subpanel-defense" class="hidden p-4">
+            <div id="roles-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2 text-xs sm:text-sm"></div>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </main>
+
+  <!-- ==================== 分頁 2：賽前衝刺課表與跑壘心法 ==================== -->
+  <main id="view-plan" class="hidden flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 flex flex-col gap-6">
+
+    <!-- 頂部宣言 -->
+    <section class="bg-gradient-to-r from-amber-500 to-orange-500 rounded-3xl p-6 text-white shadow-lg">
+      <span class="inline-block px-3 py-1 rounded-full bg-black/20 text-xs font-black tracking-wider mb-2">賽前短期衝刺計畫（剩餘天數必勝模式）</span>
+      <h2 class="text-2xl sm:text-3xl font-black">國小樂樂棒「短時間拿高分」訓練課表與跑壘心法</h2>
+      <p class="text-amber-50 mt-1 text-base font-medium">
+        距離比賽只剩幾天，每天 40 分鐘只抓三個最決定勝負的核心：<strong class="underline decoration-2">打過 5 公尺線</strong>、<strong class="underline decoration-2">接穩傳準不暴傳</strong>、<strong class="underline decoration-2">跑壘不猶豫不犯傻</strong>！
+      </p>
+    </section>
+
+    <!-- 比賽跑壘四大黃金守則 (含解說員語音朗讀按鈕) -->
+    <section class="bg-white rounded-3xl p-6 shadow-sm border-2 border-orange-200">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h3 class="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2">
+          <span>🏃‍♂️</span> 比賽跑壘必背「四大黃金守則」
+        </h3>
+        <button onclick="speakText('小朋友注意聽！比賽跑壘有四大黃金守則：第一，過一壘不煞車，踩橘色安全壘包直接衝過去！第二，看球不看人，球漏接就果斷多進一個壘包！第三，高飛球站一半，被接殺馬上回踩原壘，落地再全力衝！第四，回本壘才算分，確實踩板且絕對不可滑壘！')"
+          class="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-black text-sm shadow transition flex items-center gap-1.5">
+          🔊 聽主播一次唸完四守則
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-orange-50 rounded-2xl p-4 border-2 border-orange-200 flex flex-col justify-between gap-2">
+          <div>
+            <div class="text-2xl mb-1">1️⃣</div>
+            <h4 class="font-black text-orange-950 text-lg mb-1">過壘不煞車</h4>
+            <p class="text-sm text-slate-700 font-medium">衝一壘要全力踩<strong>橘色安全壘包</strong>直接衝過去再減速，絕對不要在壘包前慢下來！</p>
+          </div>
+          <button onclick="speakText('黃金守則第一條，過壘不煞車！衝向一壘的時候，要全力踩在橘色安全壘包上，直接衝過去再減速，千萬不要在壘包前面煞車喔！')"
+            class="self-start px-3 py-1 rounded-lg bg-orange-200 hover:bg-orange-300 text-orange-950 text-xs font-black">
+            🔊 聽主播講解
+          </button>
+        </div>
+
+        <div class="bg-sky-50 rounded-2xl p-4 border-2 border-sky-200 flex flex-col justify-between gap-2">
+          <div>
+            <div class="text-2xl mb-1">2️⃣</div>
+            <h4 class="font-black text-sky-950 text-lg mb-1">看球不看人</h4>
+            <p class="text-sm text-slate-700 font-medium">在壘上時盯緊球的位置與指導老師的手勢，球傳偏或漏接就果斷多進一個壘包！</p>
+          </div>
+          <button onclick="speakText('黃金守則第二條，看球不看人！站在壘包上時，眼睛要盯緊球的位置還有指導老師的手勢，如果守備員漏接或暴傳，就要果斷往前衝下一個壘包！')"
+            class="self-start px-3 py-1 rounded-lg bg-sky-200 hover:bg-sky-300 text-sky-950 text-xs font-black">
+            🔊 聽主播講解
+          </button>
+        </div>
+
+        <div class="bg-amber-50 rounded-2xl p-4 border-2 border-amber-200 flex flex-col justify-between gap-2">
+          <div>
+            <div class="text-2xl mb-1">3️⃣</div>
+            <h4 class="font-black text-amber-950 text-lg mb-1">飛球一半停</h4>
+            <p class="text-sm text-slate-700 font-medium">隊友打高飛球時，跑者先<strong>停在壘間一半</strong>（或踩壘等），被接殺馬上回踩原壘，落地再全力衝！</p>
+          </div>
+          <button onclick="speakText('黃金守則第三條，高飛球一半停！隊友打出高飛球時，壘上跑者不可以埋頭亂衝，要先停在壘包中間一半的地方看球！如果被接殺就趕快回踩原壘，如果球落地沒接到再全力衝刺！')"
+            class="self-start px-3 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 text-amber-950 text-xs font-black">
+            🔊 聽主播講解
+          </button>
+        </div>
+
+        <div class="bg-emerald-50 rounded-2xl p-4 border-2 border-emerald-200 flex flex-col justify-between gap-2">
+          <div>
+            <div class="text-2xl mb-1">4️⃣</div>
+            <h4 class="font-black text-emerald-950 text-lg mb-1">回本壘才算分</h4>
+            <p class="text-sm text-slate-700 font-medium">三壘跑者搶分要果斷，確實踩到本壘板才算得分！嚴禁滑壘，避免受傷或被判出局。</p>
+          </div>
+          <button onclick="speakText('黃金守則第四條，回本壘才算分！三壘跑者看準機會就要果斷衝本壘，一定要確實踩到本壘板才算得分喔！而且樂樂棒不可以滑壘，才不會受傷或被判出局！')"
+            class="self-start px-3 py-1 rounded-lg bg-emerald-200 hover:bg-emerald-300 text-emerald-950 text-xs font-black">
+            🔊 聽主播講解
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 每日 40 分鐘訓練課表 -->
+    <section class="flex flex-col gap-3">
+      <h3 class="text-xl sm:text-2xl font-black text-slate-900 flex items-center gap-2">
+        <span>📅</span> 賽前每日 40 分鐘短期衝刺課表
+      </h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border-t-4 border-emerald-500">
+          <div class="flex items-center justify-between mb-2">
+            <span class="px-3 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-black text-sm">Day 1｜基本功＋打擊穩定度</span>
+            <span class="text-xs font-bold text-slate-500">40 分鐘</span>
+          </div>
+          <h4 class="text-lg font-black text-slate-900 mb-2">「打得出去、接得穩、傳胸口」</h4>
+          <ul class="space-y-1.5 text-sm sm:text-base text-slate-700 font-medium">
+            <li><strong>10分｜兩人對傳熱身：</strong>側身、抬手肘、指著隊友胸口傳球，雙手「鱷魚夾」接穩不漏球。</li>
+            <li><strong>15分｜T座打擊節奏：</strong>T座調到腰部高度，要求球球打成強勁平飛/滾地球過 5 公尺線。</li>
+            <li><strong>15分｜內野滾地接傳：</strong>移動到球前面蹲低接球，穩傳一壘白色守備壘包。</li>
+          </ul>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 shadow-sm border-t-4 border-sky-500">
+          <div class="flex items-center justify-between mb-2">
+            <span class="px-3 py-1 rounded-lg bg-sky-100 text-sky-800 font-black text-sm">Day 2｜守備連動＋跑壘觀念</span>
+            <span class="text-xs font-bold text-slate-500">40 分鐘</span>
+          </div>
+          <h4 class="text-lg font-black text-slate-900 mb-2">「先聽解說員講解，再上場演練」</h4>
+          <ul class="space-y-1.5 text-sm sm:text-base text-slate-700 font-medium">
+            <li><strong>10分｜教室動畫＋小考：</strong>用本網頁「隨堂小考」讓全班搞懂強迫進壘、高飛球站一半與補位。</li>
+            <li><strong>15分｜內野封殺演練：</strong>老師站本壘打球，喊「一壘有人！」「滿壘！」考驗傳二壘與本壘封殺。</li>
+            <li><strong>15分｜外野拉線轉傳：</strong>外野手追球後立刻傳給二壘/游擊手轉傳，嚴禁拿球自己跑回內野。</li>
+          </ul>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 shadow-sm border-t-4 border-amber-500">
+          <div class="flex items-center justify-between mb-2">
+            <span class="px-3 py-1 rounded-lg bg-amber-100 text-amber-800 font-black text-sm">Day 3｜實戰模擬＋跑壘反應</span>
+            <span class="text-xs font-bold text-slate-500">40 分鐘</span>
+          </div>
+          <h4 class="text-lg font-black text-slate-900 mb-2">「分組實戰・抓出最後失誤」</h4>
+          <ul class="space-y-1.5 text-sm sm:text-base text-slate-700 font-medium">
+            <li><strong>10分｜全隊衝刺跑壘：</strong>練習衝一壘踩橘色壘包不煞車，以及高飛球「停在半路」的判斷。</li>
+            <li><strong>25分｜分組實戰 2 局：</strong>照正式規則比賽，老師隨時喊「定格！」提醒後方補位與回傳本壘止血。</li>
+            <li><strong>5分｜確認先發棒次：</strong>前段放上壘率高、中心棒次放打最遠的同學，大聲喊出加油口號！</li>
+          </ul>
+        </div>
+
+        <div class="bg-white rounded-2xl p-5 shadow-sm border-t-4 border-rose-500">
+          <div class="flex items-center justify-between mb-2">
+            <span class="px-3 py-1 rounded-lg bg-rose-100 text-rose-800 font-black text-sm">Day 4｜比賽當天熱身</span>
+            <span class="text-xs font-bold text-slate-500">15 分鐘</span>
+          </div>
+          <h4 class="text-lg font-black text-slate-900 mb-2">「輕鬆熱身、大聲喊聲、享受比賽」</h4>
+          <ul class="space-y-1.5 text-sm sm:text-base text-slate-700 font-medium">
+            <li><strong>10分｜動態伸展＋短距傳接：</strong>讓手腳暖開即可，保留體力給正式比賽。</li>
+            <li><strong>5分｜上場前最後叮嚀：</strong>失誤不責怪隊友，大聲喊「沒關係、下一球！」，眼睛緊盯指導老師手勢！</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <div class="text-center pb-4">
+      <button onclick="switchMainView('animation')" class="px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-lg shadow-md transition">
+        🎬 回到 16 大全情境跑位與解說員
+      </button>
+    </div>
+  </main>
+
+  <script>
+    /* =====================================================================
+       樂樂棒全情境守備跑位＋跑壘解說員互動教學板
+       - 4 大分類 × 4 題 = 16 種完整實戰情境
+       - 3 階段平滑動畫 + 熱血解說員即時播報 (Web Speech API zh-TW)
+       - 右側雙子分頁：跑壘狀況剖析 / 全隊 9 人任務
+       - 16 題隨堂小考 + Web Audio 音效 + Canvas 紙花特效
+       ===================================================================== */
+
+    // 9 位守備員預設座標 (配合 viewBox 600x520)
+    const DEF = {
+      P:  { x: 300, y: 325, label: '投' },
+      C:  { x: 300, y: 488, label: '捕' },
+      B1: { x: 420, y: 290, label: '一' },
+      B2: { x: 360, y: 218, label: '二' },
+      B3: { x: 180, y: 290, label: '三' },
+      SS: { x: 240, y: 218, label: '游' },
+      LF: { x: 140, y: 145, label: '左' },
+      CF: { x: 300, y: 85,  label: '中' },
+      RF: { x: 460, y: 145, label: '右' }
+    };
+
+    function pos(overrides = {}) {
+      const res = {};
+      for (const k in DEF) {
+        res[k] = overrides[k] ? { ...DEF[k], ...overrides[k] } : { ...DEF[k] };
+      }
+      return res;
+    }
+
+    const CATEGORIES = [
+      { id: 'all',   label: '全部情境 (16)' },
+      { id: 'empty', label: '🟢 無人上壘 (4)' },
+      { id: '1b',    label: '🔵 一壘有人 (4)' },
+      { id: '2b',    label: '🟠 二壘/一二壘 (4)' },
+      { id: '3b',    label: '🔴 三壘/滿壘/高飛 (4)' }
+    ];
+
+    const CAT_NAMES = {
+      empty: '無人上壘',
+      '1b':  '一壘有人',
+      '2b':  '二壘 / 一二壘有人',
+      '3b':  '三壘 / 滿壘與高飛球'
+    };
+
+    /* ==================== 16 種完整實戰情境資料 (每題 3 階段同步解說) ==================== */
+    const SCENARIOS = [
+      /* ---------- 分類 1：無人上壘 (1~4) ---------- */
+      {
+        id: 0, cat: 'empty',
+        shortTitle: '1. 內野滾地球',
+        title: '無人上壘：內野滾地球（游擊手接球傳一壘）',
+        chant: '「打者衝過橘壘不煞車！游擊接球穩傳白色一壘包！」',
+        ruleTags: ['跑過一壘不減速', '踩橘色安全壘包'],
+        baserunning: [
+          {
+            runner: '打者', force: true,
+            action: '打完球立刻丟棒（不可甩棒），直線全力衝向一壘，踩「橘色安全壘包」直接衝過去再減速！',
+            mistake: '看到球被接到就放棄慢跑，或在踩到一壘前就提早煞車，錯失對方傳偏上壘的機會！'
+          }
+        ],
+        roles: {
+          P: '退後觀察並準備補一壘後方', C: '往一壘線後方補防暴傳', B1: '踩白色一壘包伸長手臂接球',
+          B2: '往二壘包移動補位', B3: '待命觀察', SS: '橫移接穩滾地球，墊步長傳一壘',
+          LF: '前壓至游擊後方防漏球', CF: '往左中外野補防', RF: '往一壘後方遠距補防暴傳'
+        },
+        quiz: {
+          question: '無人上壘，游擊手接到滾地球後應該傳向哪裡？',
+          correctKey: '1B',
+          targets: [
+            { key: '1B', x: 432, y: 325, label: '一壘(白壘)' },
+            { key: '2B', x: 300, y: 185, label: '二壘' },
+            { key: '3B', x: 160, y: 325, label: '三壘' }
+          ],
+          correctMsg: '答對了！無人上壘直接傳一壘白色壘包封殺打者！',
+          hints: { '2B': '壘上沒有其他跑者喔！打者正往哪個壘包衝呢？', '3B': '三壘沒有跑者，要傳去抓正在衝刺的打者！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '球往三游間滾過去了！無人上壘時，打者一打到球就要立刻全力起跑，眼睛直視一壘的橘色安全壘包，絕對不能站在原地看球喔！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 222, y2: 235 },
+            routes: [{ x1: 290, y1: 460, x2: 452, y2: 325, type: 'run' }],
+            bubbles: [{ x: 240, y: 218, text: '我接！', color: '#0284c7' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '游擊手接穩球準備長傳一壘！注意看打者：就算球快傳到一壘了，打者還是要全力直線衝刺，踩在橘色安全壘包上直接衝過去，千萬不能在壘包前煞車減速！',
+            ball: { x: 222, y: 235 },
+            defenders: pos({ SS: { x: 222, y: 235 }, LF: { x: 180, y: 195 }, B2: { x: 300, y: 185 }, B1: { x: 432, y: 325 }, RF: { x: 468, y: 255 } }),
+            runners: [{ id: 'BAT', label: '打', x: 398, y: 372 }],
+            throwLine: { x1: 222, y1: 235, x2: 432, y2: 325 },
+            routes: [
+              { x1: 360, y1: 218, x2: 300, y2: 185, type: 'cover' },
+              { x1: 140, y1: 145, x2: 180, y2: 195, type: 'backup' },
+              { x1: 398, y1: 372, x2: 472, y2: 300, type: 'run' }
+            ],
+            bubbles: [{ x: 432, y: 325, text: '傳一壘！', color: '#dc2626' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '一壘手踩白色壘包完成封殺！打者踩橘色壘包衝過去，兩人完全不會撞在一起！記住口訣：衝一壘踩橘色、衝過壘再減速，才是最安全的跑法！',
+            ball: { x: 432, y: 325 },
+            defenders: pos({ SS: { x: 222, y: 235 }, LF: { x: 180, y: 195 }, B2: { x: 300, y: 185 }, B1: { x: 432, y: 325 }, RF: { x: 468, y: 255 } }),
+            runners: [{ id: 'BAT', label: '出局', x: 468, y: 302 }],
+            throwLine: { x1: 222, y1: 235, x2: 432, y2: 325 }, routes: [],
+            bubbles: [{ x: 432, y: 325, text: '踩白壘！OUT!', color: '#16a34a' }]
+          }
+        ]
+      },
+      {
+        id: 1, cat: 'empty',
+        shortTitle: '2. 一壘邊線滾地',
+        title: '無人上壘：一壘邊線滾地球（投手補踩一壘）',
+        chant: '「一壘出去接，投手快補白壘，打者踩橘壘直線衝！」',
+        ruleTags: ['跑過一壘不減速', '雙色壘包防碰撞'],
+        baserunning: [
+          {
+            runner: '打者', force: true,
+            action: '看到一壘手跑去接球時，更要全力衝刺！因為守備員要交接傳球，很容易來不及或傳偏！',
+            mistake: '往內側跑去踩白色壘包，結果跟補位衝過來的投手撞成一團！'
+          }
+        ],
+        roles: {
+          P: '全速衝往白色一壘包補位接球', C: '往一壘線後方補防暴傳', B1: '橫移攔截邊線滾地球，短傳投手',
+          B2: '往一壘手後方補防', B3: '待命觀察', SS: '往二壘包補位',
+          LF: '待命觀察', CF: '往右中外野移動', RF: '前壓至一壘手後方防漏球'
+        },
+        quiz: {
+          question: '一壘手離開壘包接到球了，要傳給誰踩一壘？',
+          correctKey: '1B',
+          targets: [
+            { key: '1B', x: 432, y: 325, label: '補位投手(一壘)' },
+            { key: '2B', x: 300, y: 185, label: '二壘' },
+            { key: 'P',  x: 300, y: 325, label: '投手丘' }
+          ],
+          correctMsg: '太棒了！傳給全速跑來補踩白色一壘包的投手，完成封殺！',
+          hints: { '2B': '無人上壘，打者衝向一壘喔！', 'P': '投手已經離開投手丘跑去一壘補位囉！點點看一壘！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '球打到一壘邊線附近！一壘手必須離開壘包去攔球，這時候打者要眼睛發亮、全力往一壘橘色壘包衝刺，因為守備員補位交接最容易出現機會！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 412, y2: 275 },
+            routes: [{ x1: 290, y1: 460, x2: 452, y2: 325, type: 'run' }],
+            bubbles: [{ x: 300, y: 325, text: '我補一壘！', color: '#0284c7' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '漂亮！投手已經全速衝過來踩白色一壘包了！請小朋友特別注意：投手踩白色、打者踩外側橘色，各走各的跑道才安全不會相撞！',
+            ball: { x: 412, y: 275 },
+            defenders: pos({ B1: { x: 412, y: 275 }, P: { x: 432, y: 325 }, B2: { x: 385, y: 235 }, RF: { x: 438, y: 225 }, SS: { x: 300, y: 185 } }),
+            runners: [{ id: 'BAT', label: '打', x: 400, y: 370 }],
+            throwLine: { x1: 412, y1: 275, x2: 432, y2: 325 },
+            routes: [
+              { x1: 300, y1: 325, x2: 432, y2: 325, type: 'cover' },
+              { x1: 460, y1: 145, x2: 438, y2: 225, type: 'backup' },
+              { x1: 400, y1: 370, x2: 470, y2: 300, type: 'run' }
+            ],
+            bubbles: [{ x: 432, y: 325, text: '給一壘！', color: '#dc2626' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '一壘手輕拋給補位的投手完成封殺！這球展現了超棒的團隊補位，打者也確實跑在外側橘色壘包，給雙方都拍拍手！',
+            ball: { x: 432, y: 325 },
+            defenders: pos({ B1: { x: 412, y: 275 }, P: { x: 432, y: 325 }, B2: { x: 385, y: 235 }, RF: { x: 438, y: 225 }, SS: { x: 300, y: 185 } }),
+            runners: [{ id: 'BAT', label: '出局', x: 468, y: 302 }],
+            throwLine: { x1: 412, y1: 275, x2: 432, y2: 325 }, routes: [],
+            bubbles: [{ x: 432, y: 325, text: '補位成功！OUT!', color: '#16a34a' }]
+          }
+        ]
+      },
+      {
+        id: 2, cat: 'empty',
+        shortTitle: '3. 外野安打球',
+        title: '無人上壘：外野穿越安打（打者繞壘看球、二壘拉線轉傳）',
+        chant: '「安打踩一壘內角繞出來，看球決定衝不衝二壘！」',
+        ruleTags: ['看球決定進壘', '繞過一壘看外野'],
+        baserunning: [
+          {
+            runner: '打者', force: true,
+            action: '確認球穿出內野落地成安打後，踩一壘內角稍微往二壘方向繞出來，抬頭看外野手有沒有漏球再決定衝二壘或回一壘！',
+            mistake: '打安打太開心，踩完一壘就傻傻停在壘包上，或沒看球就閉著眼睛亂衝二壘被封殺！'
+          }
+        ],
+        roles: {
+          P: '往二壘後方補防暴傳', C: '守本壘觀察', B1: '守一壘看打者有無漏踩壘',
+          B2: '往中外野方向拉線轉傳 (Cut-off)', B3: '守三壘待命', SS: '踩穩二壘包接球封殺',
+          LF: '往中外野後方補防', CF: '全速攔球，快傳給二壘手轉傳', RF: '往中外野後方補防'
+        },
+        quiz: {
+          question: '中外野手撿到球了，打者想趁機衝二壘！要先把球傳給誰轉傳？',
+          correctKey: 'CUT',
+          targets: [
+            { key: 'CUT', x: 315, y: 142, label: '二壘手(轉傳)' },
+            { key: '1B',  x: 432, y: 325, label: '一壘' },
+            { key: '3B',  x: 160, y: 325, label: '三壘' }
+          ],
+          correctMsg: '觀念滿分！先傳給出來拉線的二壘手轉傳，再送二壘把打者擋在一壘！',
+          hints: { '1B': '打者已經過一壘了，傳一壘來不及喔！', '3B': '打者才剛要往二壘看，先把球送到中間轉傳給二壘！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '漂亮的安打！球穿越內野滾到中外野去了！打者全力衝向一壘，這時候不要直接衝去界外，要準備踩壘包內角、往二壘方向繞出來看球！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 305, y2: 68 },
+            routes: [{ x1: 290, y1: 460, x2: 432, y2: 325, type: 'run' }],
+            bubbles: [{ x: 300, y: 85, text: '快追球！', color: '#ea580c' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '中外野手接到球了，立刻傳給拉線的二壘手轉傳！打者繞過一壘偷看一眼，發現外野手沒有漏球、而且球已經快傳回二壘了，這時候千萬不能貪心硬衝喔！',
+            ball: { x: 305, y: 68 },
+            defenders: pos({ CF: { x: 305, y: 68 }, LF: { x: 225, y: 98 }, RF: { x: 385, y: 98 }, B2: { x: 315, y: 142 }, SS: { x: 300, y: 185 }, P: { x: 300, y: 250 } }),
+            runners: [{ id: 'BAT', label: '打', x: 405, y: 285 }],
+            throwLine: { x1: 305, y1: 68, x2: 315, y2: 142 },
+            routes: [
+              { x1: 360, y1: 218, x2: 315, y2: 142, type: 'cutoff' },
+              { x1: 240, y1: 218, x2: 300, y2: 185, type: 'cover' },
+              { x1: 432, y1: 325, x2: 405, y2: 285, type: 'run' }
+            ],
+            bubbles: [{ x: 315, y: 142, text: '傳我轉傳！', color: '#ca8a04' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '二壘手轉傳給游擊手守住二壘，打者聰明地踩回一壘安全上壘！記住：安打繞壘要「看球不貪心」，沒漏接就乖乖回一壘！',
+            ball: { x: 300, y: 185 },
+            defenders: pos({ CF: { x: 305, y: 68 }, LF: { x: 225, y: 98 }, RF: { x: 385, y: 98 }, B2: { x: 315, y: 142 }, SS: { x: 300, y: 185 }, P: { x: 300, y: 250 } }),
+            runners: [{ id: 'BAT', label: '打', x: 448, y: 325 }],
+            throwLine: { x1: 315, y1: 142, x2: 300, y2: 185 }, routes: [],
+            bubbles: [{ x: 300, y: 185, text: '成功擋在一壘！', color: '#16a34a' }]
+          }
+        ]
+      },
+      {
+        id: 3, cat: 'empty',
+        shortTitle: '4. 外野高飛球',
+        title: '無人上壘：外野高飛球（打者仍須全力跑向一壘！）',
+        chant: '「球沒進手套前都要跑！高飛球落地就能衝二壘！」',
+        ruleTags: ['跑過一壘不減速', '球未接殺前全力跑'],
+        baserunning: [
+          {
+            runner: '打者', force: true,
+            action: '就算打成高飛球，在球還沒被接殺之前，打者一樣要全力衝向一壘！萬一外野手漏接，才能馬上上二壘！',
+            mistake: '以為一定會被接殺就原地散步或直接走回休息區，結果外野手漏接反而來不及跑一壘！'
+          }
+        ],
+        roles: {
+          P: '退後觀察', C: '守本壘觀察', B1: '守一壘防漏接',
+          B2: '往右外野方向移動準備轉傳', B3: '守三壘待命', SS: '往二壘包移動補位',
+          LF: '往中外野移動', CF: '往右中外野後方補防漏接', RF: '雙手接殺高飛球，大喊「我接！」'
+        },
+        quiz: {
+          question: '右外野手高飛球穩穩接殺了！請問打者現在的狀態是？',
+          correctKey: 'OUT',
+          targets: [
+            { key: 'OUT', x: 448, y: 325, label: '打者直接出局' },
+            { key: '1B',  x: 300, y: 185, label: '要再傳二壘' },
+            { key: 'H',   x: 300, y: 465, label: '要再傳本壘' }
+          ],
+          correctMsg: '答對了！高飛球直接接殺，打者立刻出局！但接殺前打者還是要全力跑壘防漏接喔！',
+          hints: { '1B': '高飛球在空中被接住，打者就已經直接出局囉！', 'H': '沒人上壘，接殺後打者就直接出局囉！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '打者把球打得好高啊！飛向右外野的高飛球！小朋友記住：就算看起來會被接殺，打者一樣要全力衝向一壘，因為比賽中隨時都有可能漏接！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 472, y2: 125 },
+            routes: [{ x1: 290, y1: 460, x2: 448, y2: 325, type: 'run' }],
+            bubbles: [{ x: 460, y: 145, text: '我接！讓開！', color: '#ea580c' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '右外野手大喊「我接！」高舉雙手準備接殺，中外野手也在後面補防！打者已經衝到一壘附近了，如果這球漏接他就能立刻衝向二壘！',
+            ball: { x: 472, y: 125 },
+            defenders: pos({ RF: { x: 472, y: 125 }, CF: { x: 385, y: 105 }, B2: { x: 405, y: 195 }, SS: { x: 300, y: 185 } }),
+            runners: [{ id: 'BAT', label: '打', x: 425, y: 345 }],
+            routes: [
+              { x1: 300, y1: 85,  x2: 385, y2: 105, type: 'backup' },
+              { x1: 240, y1: 218, x2: 300, y2: 185, type: 'cover' }
+            ],
+            bubbles: [{ x: 472, y: 125, text: '接殺！', color: '#16a34a' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '右外野手穩穩接殺出局！雖然這次出局了，但打者「球沒進手套前絕不放棄」的態度非常棒，這就是厲害球員的好習慣！',
+            ball: { x: 472, y: 125 },
+            defenders: pos({ RF: { x: 472, y: 125 }, CF: { x: 385, y: 105 }, B2: { x: 405, y: 195 }, SS: { x: 300, y: 185 } }),
+            runners: [{ id: 'BAT', label: '出局', x: 448, y: 325 }],
+            routes: [],
+            bubbles: [{ x: 472, y: 125, text: '接殺出局！', color: '#16a34a' }]
+          }
+        ]
+      },
+
+      /* ---------- 分類 2：一壘有人 (5~8) ---------- */
+      {
+        id: 4, cat: '1b',
+        shortTitle: '5. 一二壘間滾地 ★預設',
+        title: '一壘有人：一二壘間滾地球（二壘手接球傳二壘）',
+        chant: '「一壘有人強迫跑！二壘接球傳二壘，游擊補位拼雙殺！」',
+        ruleTags: ['強迫進壘', '跑過一壘不減速'],
+        baserunning: [
+          {
+            runner: '一壘跑者', force: true,
+            action: '後方打者要跑一壘，形成「強迫進壘」！球一打出去絕不能猶豫，必須全力直線衝向二壘！',
+            mistake: '看到球往自己附近滾過來就嚇到停下來看，或轉身想退回一壘，結果直接被封殺！'
+          },
+          {
+            runner: '打者', force: true,
+            action: '全力衝向一壘踩橘色安全壘包，就算一壘跑者被封殺，自己只要安全上一壘就能保住攻勢！',
+            mistake: '看到隊友往二壘跑就慢下來，害對方輕鬆完成雙殺！'
+          }
+        ],
+        roles: {
+          P: '退後觀察並補一壘後方', C: '守本壘防意外', B1: '踩白色一壘包準備接雙殺球',
+          B2: '橫移接球，快速短傳二壘', B3: '守三壘待命', SS: '全速補踩二壘封殺，再轉傳一壘',
+          LF: '往三游方向移動', CF: '往二壘後方補防暴傳', RF: '前壓至二壘手後方防漏'
+        },
+        quiz: {
+          question: '一壘有人，二壘手在一二壘間接到滾地球，應該優先傳向哪個壘包？',
+          correctKey: '2B',
+          targets: [
+            { key: '2B', x: 300, y: 185, label: '二壘(封殺)' },
+            { key: '1B', x: 432, y: 325, label: '一壘' },
+            { key: '3B', x: 160, y: 325, label: '三壘' }
+          ],
+          correctMsg: '太棒了！優先傳二壘給補位的游擊手封殺領先跑者，還有機會再傳一壘拼雙殺！',
+          hints: { '1B': '傳一壘雖然能抓打者，但優先傳「二壘」抓跑在前面的跑者更賺喔！', '3B': '還沒人跑三壘，看看游擊手去哪裡補位了！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '球往一二壘間滾過去！一壘跑者因為後方打者要跑一壘，形成「強迫進壘」，不能猶豫、更不能退回一壘，必須全力衝向二壘！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'R1', label: '跑1', x: 448, y: 325 }, { id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 392, y2: 245 },
+            routes: [
+              { x1: 448, y1: 325, x2: 300, y2: 185, type: 'run' },
+              { x1: 290, y1: 460, x2: 448, y2: 325, type: 'run' }
+            ],
+            bubbles: [{ x: 240, y: 218, text: '我補二壘！', color: '#0284c7' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '二壘手穩穩接住球，游擊手已經衝到二壘包要球！注意跑壘關鍵：一壘跑者要全速衝二壘，打者也要全力衝一壘踩橘色壘包，絕對不能讓對手輕鬆雙殺！',
+            ball: { x: 392, y: 245 },
+            defenders: pos({ B2: { x: 392, y: 245 }, SS: { x: 300, y: 185 }, B1: { x: 432, y: 325 }, RF: { x: 428, y: 205 }, CF: { x: 300, y: 135 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 350, y: 232 }, { id: 'BAT', label: '打', x: 398, y: 372 }],
+            throwLine: { x1: 392, y1: 245, x2: 300, y2: 185 },
+            routes: [
+              { x1: 240, y1: 218, x2: 300, y2: 185, type: 'cover' },
+              { x1: 460, y1: 145, x2: 428, y2: 205, type: 'backup' }
+            ],
+            bubbles: [{ x: 300, y: 185, text: '傳二壘！', color: '#dc2626' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '游擊手踩二壘封殺一壘跑者，立刻轉傳一壘拼雙殺！跑壘小叮嚀：一壘有人打滾地，一壘跑者一定要全力衝二壘，打者衝橘壘不煞車！',
+            ball: { x: 300, y: 185 },
+            defenders: pos({ B2: { x: 392, y: 245 }, SS: { x: 300, y: 185 }, B1: { x: 432, y: 325 }, RF: { x: 428, y: 205 }, CF: { x: 300, y: 135 } }),
+            runners: [{ id: 'R1', label: '出局', x: 322, y: 205 }, { id: 'BAT', label: '打', x: 458, y: 312 }],
+            throwLine: { x1: 392, y1: 245, x2: 300, y2: 185 },
+            secondaryThrow: { x1: 300, y1: 185, x2: 432, y2: 325 }, routes: [],
+            bubbles: [{ x: 300, y: 185, text: '封殺！轉傳一壘！', color: '#16a34a' }]
+          }
+        ]
+      },
+      {
+        id: 5, cat: '1b',
+        shortTitle: '6. 一壘手接球',
+        title: '一壘有人：一壘方向滾地球（一壘手傳二壘、投手補一壘）',
+        chant: '「一壘接球先傳二壘，投手快補一壘，跑者別被雙殺！」',
+        ruleTags: ['強迫進壘', '避開傳球線'],
+        baserunning: [
+          {
+            runner: '一壘跑者', force: true,
+            action: '強迫進壘！球打向一壘時立刻全力衝向二壘，且不可故意擋住一壘手的傳球路線。',
+            mistake: '停在一壘包旁看一壘手接球，結果同時被抓到雙殺！'
+          },
+          {
+            runner: '打者', force: true,
+            action: '看到一壘手傳二壘後，全力衝過一壘橘色壘包，趁投手補位還沒接穩前搶先上壘！',
+            mistake: '以為一壘手會自己踩一壘就放棄跑壘！'
+          }
+        ],
+        roles: {
+          P: '全速衝補白色一壘包接雙殺球', C: '守本壘防暴傳', B1: '接球優先傳二壘（太遠則自踩一壘）',
+          B2: '往一壘手後方補防', B3: '守三壘待命', SS: '補踩二壘封殺，再轉傳給補位投手',
+          LF: '往二三壘間補防', CF: '往二壘後方防暴傳', RF: '前壓防漏球'
+        },
+        quiz: {
+          question: '一壘手接到球了，優先傳向哪裡抓領先跑者？',
+          correctKey: '2B',
+          targets: [
+            { key: '2B', x: 300, y: 185, label: '二壘(游擊)' },
+            { key: '1B', x: 432, y: 325, label: '一壘(自踩)' },
+            { key: '3B', x: 160, y: 325, label: '三壘' }
+          ],
+          correctMsg: '答對了！先傳二壘給游擊手封殺，再轉傳給補位一壘的投手拼雙殺！',
+          hints: { '1B': '自踩一壘雖然穩，但優先看「二壘」能不能抓領先跑者更厲害喔！', '3B': '跑者還沒到三壘，先看二壘喔！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '一壘有人，打者打出一壘方向滾地球！一壘跑者因為強迫進壘，必須立刻全速往二壘衝刺，打者也要全力衝向一壘橘色壘包！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'R1', label: '跑1', x: 448, y: 325 }, { id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 410, y2: 278 },
+            routes: [{ x1: 448, y1: 325, x2: 300, y2: 185, type: 'run' }],
+            bubbles: [{ x: 300, y: 325, text: '我補一壘！', color: '#0284c7' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '一壘手接球轉身傳二壘！投手全速跑來補踩白色一壘包！打者這時候千萬不能放棄，只要跑得夠快，就能在回傳球到達前安全踩到橘色壘包！',
+            ball: { x: 410, y: 278 },
+            defenders: pos({ B1: { x: 410, y: 278 }, P: { x: 432, y: 325 }, SS: { x: 300, y: 185 }, B2: { x: 382, y: 235 }, RF: { x: 435, y: 220 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 348, y: 232 }, { id: 'BAT', label: '打', x: 398, y: 372 }],
+            throwLine: { x1: 410, y1: 278, x2: 300, y2: 185 },
+            routes: [
+              { x1: 300, y1: 325, x2: 432, y2: 325, type: 'cover' },
+              { x1: 240, y1: 218, x2: 300, y2: 185, type: 'cover' }
+            ],
+            bubbles: [{ x: 300, y: 185, text: '先傳二壘！', color: '#dc2626' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '游擊手封殺二壘再回傳補位的投手！跑壘小叮嚀：就算球打給一壘手，打者也要拚到最後一秒，因為傳二壘再回一壘需要時間喔！',
+            ball: { x: 300, y: 185 },
+            defenders: pos({ B1: { x: 410, y: 278 }, P: { x: 432, y: 325 }, SS: { x: 300, y: 185 }, B2: { x: 382, y: 235 }, RF: { x: 435, y: 220 } }),
+            runners: [{ id: 'R1', label: '出局', x: 322, y: 205 }, { id: 'BAT', label: '打', x: 458, y: 312 }],
+            throwLine: { x1: 410, y1: 278, x2: 300, y2: 185 },
+            secondaryThrow: { x1: 300, y1: 185, x2: 432, y2: 325 }, routes: [],
+            bubbles: [{ x: 432, y: 325, text: '3-6-1 雙殺！', color: '#16a34a' }]
+          }
+        ]
+      },
+      {
+        id: 6, cat: '1b',
+        shortTitle: '7. 三游間滾地',
+        title: '一壘有人：三游間滾地球（游擊傳二壘封殺）',
+        chant: '「游擊接球短傳二壘，二壘補位封殺，左外野前壓防漏！」',
+        ruleTags: ['強迫進壘', '全力衝刺防雙殺'],
+        baserunning: [
+          {
+            runner: '一壘跑者', force: true,
+            action: '強迫進壘！全速衝向二壘，祈禱游擊手漏接或傳偏就能安全上二壘！',
+            mistake: '邊跑邊回頭看游擊手，結果速度變慢被輕鬆封殺！'
+          },
+          {
+            runner: '打者', force: true,
+            action: '直線全力衝過一壘橘色安全壘包！',
+            mistake: '打完球就停在打擊區看球有沒有穿出去！'
+          }
+        ],
+        roles: {
+          P: '退後觀察並補一壘後方', C: '往一壘線後方補防', B1: '踩白色一壘包接雙殺球',
+          B2: '全速補踩二壘接球封殺再傳一壘', B3: '守三壘待命', SS: '接穩滾地球，短傳二壘',
+          LF: '前壓至游擊後方防漏球', CF: '往二壘後方防暴傳', RF: '往一壘後方移動'
+        },
+        quiz: {
+          question: '一壘有人，游擊手接到球了，要短傳給誰封殺？',
+          correctKey: '2B',
+          targets: [
+            { key: '2B', x: 300, y: 185, label: '二壘(二壘手)' },
+            { key: '1B', x: 432, y: 325, label: '一壘' },
+            { key: '3B', x: 160, y: 325, label: '三壘' }
+          ],
+          correctMsg: '完全正確！短傳給補位的二壘手踩二壘封殺，再轉傳一壘拼雙殺！',
+          hints: { '1B': '傳一壘比較遠，先短傳「二壘」最容易抓到出局數喔！', '3B': '跑者正往二壘衝，不用傳三壘喔！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '一壘有人，球打向三游間！一壘跑者形成強迫進壘，立刻往二壘全速起跑，不要回頭看球，把速度催到最快！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'R1', label: '跑1', x: 448, y: 325 }, { id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 225, y2: 235 },
+            routes: [{ x1: 448, y1: 325, x2: 300, y2: 185, type: 'run' }],
+            bubbles: [{ x: 240, y: 218, text: '我接球！', color: '#ea580c' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '游擊手穩穩攔下球，短傳給補位二壘的二壘手！這時候兩位跑者都要全力衝刺，給守備員最大的壓力！',
+            ball: { x: 225, y: 235 },
+            defenders: pos({ SS: { x: 225, y: 235 }, B2: { x: 300, y: 185 }, LF: { x: 180, y: 195 }, B1: { x: 432, y: 325 }, CF: { x: 300, y: 135 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 348, y: 232 }, { id: 'BAT', label: '打', x: 398, y: 372 }],
+            throwLine: { x1: 225, y1: 235, x2: 300, y2: 185 },
+            routes: [
+              { x1: 360, y1: 218, x2: 300, y2: 185, type: 'cover' },
+              { x1: 140, y1: 145, x2: 180, y2: 195, type: 'backup' }
+            ],
+            bubbles: [{ x: 300, y: 185, text: '傳這裡！', color: '#dc2626' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '二壘手完成 6-4-3 雙殺守備！跑壘小叮嚀：跑壘時眼睛看前面的壘包、不要一直轉頭看球，才不會越跑越慢喔！',
+            ball: { x: 300, y: 185 },
+            defenders: pos({ SS: { x: 225, y: 235 }, B2: { x: 300, y: 185 }, LF: { x: 180, y: 195 }, B1: { x: 432, y: 325 }, CF: { x: 300, y: 135 } }),
+            runners: [{ id: 'R1', label: '出局', x: 322, y: 205 }, { id: 'BAT', label: '打', x: 458, y: 312 }],
+            throwLine: { x1: 225, y1: 235, x2: 300, y2: 185 },
+            secondaryThrow: { x1: 300, y1: 185, x2: 432, y2: 325 }, routes: [],
+            bubbles: [{ x: 300, y: 185, text: '6-4-3 雙殺！', color: '#16a34a' }]
+          }
+        ]
+      },
+      {
+        id: 7, cat: '1b',
+        shortTitle: '8. 外野深遠安打',
+        title: '一壘有人：右外野深遠安打（連衝二三壘與拉線轉傳）',
+        chant: '「深遠長打連衝三壘！二壘拉線轉傳三壘，打者趁機上二壘！」',
+        ruleTags: ['看指導員手勢', '連衝二三壘'],
+        baserunning: [
+          {
+            runner: '一壘跑者', force: true,
+            action: '確認球飛過外野手落地後，全力繞過二壘衝向三壘！靠近三壘時要看三壘指導老師手勢決定停三壘或衝本壘！',
+            mistake: '跑到二壘就急煞車停下來，沒看到球還在外野滾，少賺一個壘包！'
+          },
+          {
+            runner: '打者', force: true,
+            action: '繞過一壘看隊友跑向三壘、守備員轉傳三壘時，果斷衝上二壘！',
+            mistake: '只顧著衝完全不看前面的隊友，結果兩個人同時擠在二壘包上！'
+          }
+        ],
+        roles: {
+          P: '往三壘後方補位防暴傳', C: '守本壘大聲指揮', B1: '守一壘並看打者繞壘',
+          B2: '往右外野拉線轉傳 (Cut-off)', B3: '守三壘接球阻止跑者上三壘', SS: '補二壘看打者動向',
+          LF: '往三壘後方協助補防', CF: '往右外野後方補防漏球', RF: '全速追球，快傳給二壘手'
+        },
+        quiz: {
+          question: '右外野手把球傳給轉傳手(二壘手)後，要立刻轉傳向哪個壘包擋住領先跑者？',
+          correctKey: '3B',
+          targets: [
+            { key: '3B', x: 160, y: 325, label: '三壘' },
+            { key: '2B', x: 300, y: 185, label: '二壘' },
+            { key: '1B', x: 432, y: 325, label: '一壘' }
+          ],
+          correctMsg: '太厲害了！轉傳三壘阻止一壘跑者繼續搶分，守備觀念超棒！',
+          hints: { '1B': '打者早就過一壘囉！看看跑最前面的跑者往哪裡衝！', '2B': '一壘跑者已經繞過二壘衝向「三壘」了，優先擋住他！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '哇！右外野深遠長打！一壘跑者看到球落地滾向全壘打線，二話不說全力起跑，目標不只二壘，要準備連衝三壘！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'R1', label: '跑1', x: 448, y: 325 }, { id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 512, y2: 110 },
+            routes: [{ x1: 448, y1: 325, x2: 300, y2: 185, type: 'run' }],
+            bubbles: [{ x: 460, y: 145, text: '深遠長打！', color: '#ea580c' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '右外野手撿球快傳給拉線的二壘手！一壘跑者繞過二壘全力衝三壘，這時候要抬頭看三壘指導老師的手勢！後面的打者也趁球傳三壘時，果斷搶上二壘！',
+            ball: { x: 412, y: 185 },
+            defenders: pos({ RF: { x: 512, y: 110 }, CF: { x: 405, y: 108 }, B2: { x: 412, y: 185 }, SS: { x: 300, y: 185 }, B3: { x: 160, y: 325 }, P: { x: 120, y: 380 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 235, y: 250 }, { id: 'BAT', label: '打', x: 398, y: 282 }],
+            throwLine: { x1: 512, y1: 110, x2: 412, y2: 185 },
+            routes: [
+              { x1: 360, y1: 218, x2: 412, y2: 185, type: 'cutoff' },
+              { x1: 300, y1: 325, x2: 120, y2: 380, type: 'backup' },
+              { x1: 235, y1: 250, x2: 160, y2: 325, type: 'run' }
+            ],
+            bubbles: [{ x: 160, y: 325, text: '快傳三壘！', color: '#dc2626' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '二壘手轉傳三壘把跑者擋在三壘，打者也安全上二壘！跑壘小叮嚀：外野長打時，前面跑者看指導老師手勢，後面打者要保持距離別撞車！',
+            ball: { x: 160, y: 325 },
+            defenders: pos({ RF: { x: 512, y: 110 }, CF: { x: 405, y: 108 }, B2: { x: 412, y: 185 }, SS: { x: 300, y: 185 }, B3: { x: 160, y: 325 }, P: { x: 120, y: 380 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 175, y: 310 }, { id: 'BAT', label: '打', x: 315, y: 200 }],
+            throwLine: { x1: 412, y1: 185, x2: 160, y2: 325 }, routes: [],
+            bubbles: [{ x: 160, y: 325, text: '擋在三壘！', color: '#16a34a' }]
+          }
+        ]
+      },
+
+      /* ---------- 分類 3：二壘／一二壘有人 (9~12) ---------- */
+      {
+        id: 8, cat: '2b',
+        shortTitle: '9. 二壘有人打右半邊',
+        title: '二壘有人：球打向右半邊（二壘跑者趁機推進三壘！）',
+        chant: '「球打自己身後果斷衝三壘！二壘接球穩傳一壘！」',
+        ruleTags: ['不強迫進壘', '打向身後果斷推進'],
+        baserunning: [
+          {
+            runner: '二壘跑者', force: false,
+            action: '雖然不是強迫進壘，但球打向「自己身後」的一二壘間，守備員要背對三壘傳一壘，這時候果斷衝上三壘成功率超高！',
+            mistake: '不敢起跑一直站在二壘發呆，浪費了進佔三壘得分大門的好機會！'
+          },
+          {
+            runner: '打者', force: true,
+            action: '全力衝過一壘橘色安全壘包，掩護二壘隊友推進上三壘！',
+            mistake: '打完球就放棄慢跑！'
+          }
+        ],
+        roles: {
+          P: '退後觀察並準備補本壘', C: '守本壘防三壘跑者偷跑', B1: '踩白壘接球後立刻看三壘與本壘',
+          B2: '接穩滾地球，果斷傳一壘抓出局', B3: '守三壘觀察跑者', SS: '補二壘防意外',
+          LF: '往三壘後方補防', CF: '往二壘後方補防', RF: '前壓至二壘手後方防漏'
+        },
+        quiz: {
+          question: '二壘有人，球打向二壘手！二壘跑者已經往三壘衝了，二壘手最穩的傳球選擇是？',
+          correctKey: '1B',
+          targets: [
+            { key: '1B', x: 432, y: 325, label: '一壘(穩抓出局)' },
+            { key: '3B', x: 160, y: 325, label: '長傳三壘' },
+            { key: '2B', x: 300, y: 185, label: '二壘' }
+          ],
+          correctMsg: '答對了！二壘手離一壘很近，穩穩傳一壘抓出局數最聰明，接著立刻注意三壘跑者！',
+          hints: { '3B': '二壘手背對三壘距離太遠，而且不是強迫進壘，穩傳「一壘」抓打者最穩！', '2B': '一壘沒有人，傳二壘抓不到人喔！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '二壘有人，球往右半邊一二壘間滾過去！球打在二壘跑者的身後，這是推進三壘的黃金好球，二壘跑者看清楚球過了投手就果斷衝向三壘！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'R2', label: '跑2', x: 300, y: 185 }, { id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 385, y2: 245 },
+            routes: [{ x1: 300, y1: 185, x2: 160, y2: 325, type: 'run' }],
+            bubbles: [{ x: 360, y: 218, text: '我接傳一壘！', color: '#0284c7' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '二壘手接球選擇穩傳一壘抓打者！二壘跑者趁著球傳向右邊一壘的空檔，順利安全推進上三壘，離回本壘得分只差一步了！',
+            ball: { x: 385, y: 245 },
+            defenders: pos({ B2: { x: 385, y: 245 }, B1: { x: 432, y: 325 }, B3: { x: 160, y: 325 }, SS: { x: 300, y: 185 }, RF: { x: 430, y: 205 } }),
+            runners: [{ id: 'R2', label: '跑2', x: 215, y: 270 }, { id: 'BAT', label: '打', x: 398, y: 372 }],
+            throwLine: { x1: 385, y1: 245, x2: 432, y2: 325 },
+            routes: [
+              { x1: 240, y1: 218, x2: 300, y2: 185, type: 'cover' },
+              { x1: 215, y1: 270, x2: 160, y2: 325, type: 'run' }
+            ],
+            bubbles: [{ x: 432, y: 325, text: '傳一壘！', color: '#dc2626' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '一壘封殺打者後立刻回看本壘！跑壘小叮嚀：二壘有人時，球打向右半邊身後，二壘跑者要勇敢推進三壘，這叫做「推進跑壘」！',
+            ball: { x: 432, y: 325 },
+            defenders: pos({ B2: { x: 385, y: 245 }, B1: { x: 432, y: 325 }, B3: { x: 160, y: 325 }, SS: { x: 300, y: 185 }, C: { x: 300, y: 465 } }),
+            runners: [{ id: 'R2', label: '跑2', x: 160, y: 325 }, { id: 'BAT', label: '出局', x: 458, y: 312 }],
+            throwLine: { x1: 385, y1: 245, x2: 432, y2: 325 },
+            secondaryThrow: { x1: 432, y1: 325, x2: 300, y2: 465 }, routes: [],
+            bubbles: [{ x: 300, y: 465, text: '回傳本壘止血！', color: '#16a34a' }]
+          }
+        ]
+      },
+      {
+        id: 9, cat: '2b',
+        shortTitle: '10. 二壘有人打三游',
+        title: '二壘有人：球打向三游（不強迫進壘！二壘跑者要凍結看球）',
+        chant: '「球打在眼前不能衝！二壘跑者先定格，球傳一壘再看機會！」',
+        ruleTags: ['不強迫進壘', '球打眼前先凍結'],
+        baserunning: [
+          {
+            runner: '二壘跑者', force: false,
+            action: '超級重要！一壘沒人，所以你「不強迫進壘」！球直接打在你眼前的游擊手，千萬不能傻傻往三壘衝，要先踩穩二壘定格看球！',
+            mistake: '一聽到打擊聲就閉眼衝三壘，結果游擊手就在旁邊輕輕鬆鬆傳三壘把你抓出局！'
+          },
+          {
+            runner: '打者', force: true,
+            action: '全力衝向一壘橘色安全壘包！',
+            mistake: '看到二壘跑者沒跑，自己也跟著停下來！'
+          }
+        ],
+        roles: {
+          P: '退後觀察', C: '守本壘大喊「回本壘！」', B1: '踩白壘抓打者後立刻回傳本壘',
+          B2: '補二壘看跑者', B3: '守三壘盯緊二壘跑者', SS: '接球先瞄三壘把跑者壓回二壘，果斷傳一壘',
+          LF: '前壓至游擊後方防漏', CF: '往二壘後方防暴傳', RF: '往一壘後方防暴傳'
+        },
+        quiz: {
+          question: '二壘有人，球打向眼前的游擊手！請問二壘跑者第一時間應該怎麼做？',
+          correctKey: 'STAY',
+          targets: [
+            { key: 'STAY', x: 300, y: 185, label: '停在二壘看球' },
+            { key: '3B',   x: 160, y: 325, label: '馬上衝三壘' },
+            { key: '1B',   x: 432, y: 325, label: '退回一壘' }
+          ],
+          correctMsg: '太聰明了！一壘沒人不強迫進壘，球打在眼前時二壘跑者要先停在二壘看球，才不會白白送出局！',
+          hints: { '3B': '球就在眼前的游擊手手上，現在衝三壘會直接被傳三壘出局喔！', '1B': '不能往回跑到一壘喔！先穩穩踩在原本的二壘包上！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '注意看！二壘有人但一壘沒人，這不是強迫進壘！球直接打向二壘跑者眼前的游擊手，二壘跑者千萬不能亂衝三壘，要先在二壘定格看球！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'R2', label: '跑2', x: 300, y: 185 }, { id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 228, y2: 235 },
+            routes: [{ x1: 290, y1: 460, x2: 448, y2: 325, type: 'run' }],
+            bubbles: [{ x: 300, y: 185, text: '先停二壘！', color: '#ea580c' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '游擊手接球瞄了一眼二壘跑者，看他乖乖停在二壘，只好果斷長傳一壘抓打者！二壘跑者成功保住了得點圈的位置，沒有白白送出局數！',
+            ball: { x: 228, y: 235 },
+            defenders: pos({ SS: { x: 228, y: 235 }, LF: { x: 180, y: 195 }, B2: { x: 300, y: 185 }, B3: { x: 160, y: 325 }, B1: { x: 432, y: 325 } }),
+            runners: [{ id: 'R2', label: '跑2', x: 292, y: 192 }, { id: 'BAT', label: '打', x: 398, y: 372 }],
+            throwLine: { x1: 228, y1: 235, x2: 432, y2: 325 },
+            routes: [{ x1: 140, y1: 145, x2: 180, y2: 195, type: 'backup' }],
+            bubbles: [{ x: 432, y: 325, text: '傳一壘！', color: '#dc2626' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '一壘手封殺打者！跑壘小叮嚀：二壘有人時，球打在「眼前三游區」先凍結停在二壘，等球傳去一壘或落地穿越再決定要不要衝三壘！',
+            ball: { x: 432, y: 325 },
+            defenders: pos({ SS: { x: 228, y: 235 }, LF: { x: 180, y: 195 }, B2: { x: 300, y: 185 }, B3: { x: 160, y: 325 }, B1: { x: 432, y: 325 } }),
+            runners: [{ id: 'R2', label: '跑2', x: 300, y: 185 }, { id: 'BAT', label: '出局', x: 458, y: 312 }],
+            throwLine: { x1: 228, y1: 235, x2: 432, y2: 325 }, routes: [],
+            bubbles: [{ x: 300, y: 185, text: '安全保住二壘！', color: '#16a34a' }]
+          }
+        ]
+      },
+      {
+        id: 10, cat: '2b',
+        shortTitle: '11. 一二壘有人滾地',
+        title: '一二壘有人：三壘方向滾地球（自踩三壘封殺再傳一壘）',
+        chant: '「一二壘有人全強迫！三壘接球自踩三壘最快最穩！」',
+        ruleTags: ['強迫進壘', '自踩三壘最穩'],
+        baserunning: [
+          {
+            runner: '二壘跑者', force: true,
+            action: '一、二壘都有人，所以三壘變成「強迫進壘」！球一打出去就必須全力衝向三壘，不能退回二壘！',
+            mistake: '以為自己不強迫進壘而停在二壘，結果後面一壘隊友衝上來撞在一起！'
+          },
+          {
+            runner: '一壘跑者', force: true,
+            action: '全力衝向二壘！',
+            mistake: '看到三壘手接球就停下來發呆！'
+          }
+        ],
+        roles: {
+          P: '退後觀察防暴傳', C: '守本壘防意外', B1: '踩白色一壘包接雙殺球',
+          B2: '補踩二壘包待命', B3: '接球就近自踩三壘封殺，再傳一壘', SS: '往三壘後方補防漏球',
+          LF: '前壓至三壘後方防漏', CF: '往二壘後方補防', RF: '往一壘後方防暴傳'
+        },
+        quiz: {
+          question: '一、二壘有人，三壘手在三壘包旁接到球，最穩最快的第一步是？',
+          correctKey: '3B',
+          targets: [
+            { key: '3B', x: 160, y: 325, label: '自踩三壘' },
+            { key: '2B', x: 300, y: 185, label: '傳二壘' },
+            { key: '1B', x: 432, y: 325, label: '直接傳一壘' }
+          ],
+          correctMsg: '太聰明了！一二壘有人時三壘是強迫進壘，自踩三壘最穩最快，再傳一壘拼雙殺！',
+          hints: { '2B': '三壘包就在腳邊，直接自己踩最快又不會傳偏喔！', '1B': '先順腳踩一下腳邊的「三壘」抓領先跑者，再傳一壘更賺喔！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '一、二壘都有人！這時候一壘、二壘跑者通通都是「強迫進壘」，球一打出去，每個人都必須往前衝下一個壘包，誰都不能停在原地！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'R1', label: '跑1', x: 448, y: 325 }, { id: 'R2', label: '跑2', x: 300, y: 185 }, { id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 175, y2: 308 },
+            routes: [
+              { x1: 300, y1: 185, x2: 160, y2: 325, type: 'run' },
+              { x1: 448, y1: 325, x2: 300, y2: 185, type: 'run' }
+            ],
+            bubbles: [{ x: 180, y: 290, text: '自踩三壘！', color: '#ea580c' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '三壘手接穩球直接一步踏上三壘包封殺二壘跑者！這時候打者要拚命衝過一壘橘色壘包，避免讓對方完成 5-3 雙殺！',
+            ball: { x: 175, y: 308 },
+            defenders: pos({ B3: { x: 175, y: 308 }, B2: { x: 300, y: 185 }, SS: { x: 195, y: 262 }, LF: { x: 145, y: 230 }, B1: { x: 432, y: 325 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 350, y: 232 }, { id: 'R2', label: '跑2', x: 205, y: 280 }, { id: 'BAT', label: '打', x: 398, y: 372 }],
+            throwLine: { x1: 175, y1: 308, x2: 160, y2: 325 },
+            routes: [
+              { x1: 360, y1: 218, x2: 300, y2: 185, type: 'cover' },
+              { x1: 140, y1: 145, x2: 145, y2: 230, type: 'backup' }
+            ],
+            bubbles: [{ x: 160, y: 325, text: '踩三壘！', color: '#dc2626' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '三壘手自踩三壘封殺，再長傳一壘！跑壘小叮嚀：記住「後方有隊友推著你，就是強迫進壘」，千萬別停在原壘喔！',
+            ball: { x: 160, y: 325 },
+            defenders: pos({ B3: { x: 160, y: 325 }, B2: { x: 300, y: 185 }, SS: { x: 195, y: 262 }, LF: { x: 145, y: 230 }, B1: { x: 432, y: 325 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 300, y: 185 }, { id: 'R2', label: '出局', x: 182, y: 302 }, { id: 'BAT', label: '打', x: 458, y: 312 }],
+            secondaryThrow: { x1: 160, y1: 325, x2: 432, y2: 325 }, routes: [],
+            bubbles: [{ x: 160, y: 325, text: '自踩封殺！傳一壘！', color: '#16a34a' }]
+          }
+        ]
+      },
+      {
+        id: 11, cat: '2b',
+        shortTitle: '12. 一二壘外野高飛球',
+        title: '一二壘有人：外野高飛球（跑者站一半看接殺！）',
+        chant: '「高飛球一半停！被接殺快回壘，球落地再全力衝！」',
+        ruleTags: ['高飛球站一半', '回踩原壘防雙殺'],
+        baserunning: [
+          {
+            runner: '一、二壘跑者', force: false,
+            action: '隊友打高飛球時，跑者先往前跑「一半距離」停下來看球！如果被接殺就趕快跑回原本壘包踩好；如果落地沒接到就全力往下一個壘包衝！',
+            mistake: '埋頭一路衝過下一個壘包，結果球被接殺後跑不回來，被輕鬆傳原壘製造雙殺！'
+          },
+          {
+            runner: '打者', force: true,
+            action: '全力跑向一壘，萬一外野手漏接才能安全上壘！',
+            mistake: '站在打擊區看球不跑！'
+          }
+        ],
+        roles: {
+          P: '退後觀察', C: '守本壘觀察', B1: '守一壘防跑者回不去',
+          B2: '補二壘防跑者沒回踩', B3: '守三壘待命', SS: '往左外野拉線轉傳',
+          LF: '雙手穩穩接殺高飛球，快傳內野', CF: '往左外野後方補防漏接', RF: '往內野方向待命'
+        },
+        quiz: {
+          question: '一、二壘有人，打者打出左外野高飛球！壘上跑者應該怎麼做才不會被雙殺？',
+          correctKey: 'HALF',
+          targets: [
+            { key: 'HALF', x: 230, y: 255, label: '停在壘間一半看球' },
+            { key: '3B',   x: 160, y: 325, label: '埋頭直接衝三壘' },
+            { key: 'H',    x: 300, y: 465, label: '直接衝本壘' }
+          ],
+          correctMsg: '太棒了！高飛球一定要「站一半看球」，接殺就快回原壘，落地再衝刺！',
+          hints: { '3B': '現在埋頭衝三壘，萬一被接殺就來不及跑回二壘，會變雙殺喔！', 'H': '球還在空中呢！要先停在半路看有沒有被接殺！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '一、二壘有人，打者打出左外野高飛球！這時候一、二壘跑者最容易犯錯，記住口訣「高飛球一半停」，先離壘跑一半停下來盯緊球！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'R1', label: '跑1', x: 448, y: 325 }, { id: 'R2', label: '跑2', x: 300, y: 185 }, { id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 132, y2: 135 },
+            routes: [
+              { x1: 300, y1: 185, x2: 235, y2: 250, type: 'run' },
+              { x1: 448, y1: 325, x2: 382, y2: 260, type: 'run' }
+            ],
+            bubbles: [{ x: 140, y: 145, text: '高飛球我接！', color: '#ea580c' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '看看兩位跑者：他們都聰明地停在壘包中間一半的地方看球！萬一左外野手漏接，他們馬上就能上壘；如果被接殺，也能立刻衝回原壘！',
+            ball: { x: 132, y: 135 },
+            defenders: pos({ LF: { x: 132, y: 135 }, CF: { x: 220, y: 105 }, SS: { x: 200, y: 195 }, B2: { x: 300, y: 185 }, B1: { x: 432, y: 325 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 382, y: 260 }, { id: 'R2', label: '跑2', x: 235, y: 250 }, { id: 'BAT', label: '打', x: 398, y: 372 }],
+            routes: [
+              { x1: 300, y1: 85,  x2: 220, y2: 105, type: 'backup' },
+              { x1: 360, y1: 218, x2: 300, y2: 185, type: 'cover' }
+            ],
+            bubbles: [{ x: 235, y: 250, text: '停一半看球！', color: '#ca8a04' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '左外野手接殺打者！一、二壘跑者因為只跑一半，立刻輕鬆跑回原壘踩好，完全沒有被雙殺！給他們一百分！',
+            ball: { x: 300, y: 185 },
+            defenders: pos({ LF: { x: 132, y: 135 }, CF: { x: 220, y: 105 }, SS: { x: 200, y: 195 }, B2: { x: 300, y: 185 }, B1: { x: 432, y: 325 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 448, y: 325 }, { id: 'R2', label: '跑2', x: 300, y: 185 }, { id: 'BAT', label: '出局', x: 458, y: 312 }],
+            throwLine: { x1: 132, y1: 135, x2: 300, y2: 185 }, routes: [],
+            bubbles: [{ x: 300, y: 185, text: '安全回壘！', color: '#16a34a' }]
+          }
+        ]
+      },
+
+      /* ---------- 分類 4：三壘／滿壘與高飛球 (13~16) ---------- */
+      {
+        id: 12, cat: '3b',
+        shortTitle: '13. 滿壘內野滾地',
+        title: '滿壘：內野滾地球（必傳本壘封殺！全員強迫進壘）',
+        chant: '「滿壘滾地全強迫！三壘快傳本壘，捕手踩板就出局！」',
+        ruleTags: ['強迫進壘', '回本壘不可滑壘'],
+        baserunning: [
+          {
+            runner: '三壘跑者', force: true,
+            action: '滿壘時是「強迫進壘」！球一打出去絕不能停在三壘，必須全力衝回本壘踩板搶分！',
+            mistake: '看到內野手接到球就煞車停在三壘，結果後面隊友衝上來大家一起出局！'
+          },
+          {
+            runner: '一、二壘與打者', force: true,
+            action: '全部人都是強迫進壘，立刻全力衝往下一個壘包！',
+            mistake: '以為三壘跑者出局就沒事了而慢下來，害對方完成本壘轉傳一壘的雙殺！'
+          }
+        ],
+        roles: {
+          P: '準備補本壘後方防暴傳', C: '踩穩本壘板接球封殺，再轉傳一壘', B1: '踩白色一壘包接雙殺球',
+          B2: '補二壘待命', B3: '迎球接穩，果斷傳本壘擋分', SS: '往三壘後方補防漏球',
+          LF: '前壓防漏球', CF: '往二壘後方補防', RF: '往一壘後方防暴傳'
+        },
+        quiz: {
+          question: '滿壘危機！三壘手接到滾地球，應該優先傳向哪個壘包擋住失分？',
+          correctKey: 'H',
+          targets: [
+            { key: 'H',  x: 300, y: 465, label: '本壘(封殺)' },
+            { key: '1B', x: 432, y: 325, label: '一壘' },
+            { key: '2B', x: 300, y: 185, label: '二壘' }
+          ],
+          correctMsg: '太棒了！滿壘優先傳本壘踩板封殺擋住得分，再轉傳一壘拼雙殺！',
+          hints: { '1B': '傳一壘的話，三壘跑者就跑回本壘得分囉！要傳哪裡擋分數？', '2B': '傳二壘擋不住三壘跑者回本壘得分喔！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '滿壘大危機！球打向三壘滾地球！滿壘時四個壘包全部都是「強迫進壘」，三壘跑者必須立刻全力衝本壘搶分，千萬不能退回去！',
+            ball: { x: 300, y: 465 }, defenders: pos({ B3: { x: 192, y: 310 }, C: { x: 300, y: 472 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 448, y: 325 }, { id: 'R2', label: '跑2', x: 300, y: 185 }, { id: 'R3', label: '跑3', x: 160, y: 325 }, { id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 205, y2: 332 },
+            routes: [{ x1: 160, y1: 325, x2: 300, y2: 465, type: 'run' }],
+            bubbles: [{ x: 300, y: 472, text: '滿壘！傳本壘！', color: '#dc2626' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '三壘手接穩球果斷傳本壘！捕手只要「踩住本壘板接球」就算封殺出局，樂樂棒不能觸殺喔！三壘跑者衝本壘也要記得嚴禁滑壘！',
+            ball: { x: 205, y: 332 },
+            defenders: pos({ B3: { x: 205, y: 332 }, C: { x: 300, y: 465 }, B1: { x: 432, y: 325 }, B2: { x: 300, y: 185 }, SS: { x: 200, y: 265 }, LF: { x: 150, y: 220 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 350, y: 232 }, { id: 'R2', label: '跑2', x: 205, y: 280 }, { id: 'R3', label: '跑3', x: 245, y: 412 }, { id: 'BAT', label: '打', x: 398, y: 372 }],
+            throwLine: { x1: 205, y1: 332, x2: 300, y2: 465 },
+            routes: [{ x1: 360, y1: 218, x2: 300, y2: 185, type: 'cover' }],
+            bubbles: [{ x: 300, y: 465, text: '踩板接球！', color: '#dc2626' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '捕手踩本壘封殺擋下寶貴的一分，再轉傳一壘拼雙殺！記住：滿壘滾地球全員強迫跑，守備第一優先傳本壘！',
+            ball: { x: 300, y: 465 },
+            defenders: pos({ B3: { x: 205, y: 332 }, C: { x: 300, y: 465 }, B1: { x: 432, y: 325 }, B2: { x: 300, y: 185 }, SS: { x: 200, y: 265 }, LF: { x: 150, y: 220 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 300, y: 185 }, { id: 'R2', label: '跑2', x: 165, y: 320 }, { id: 'R3', label: '出局', x: 278, y: 445 }, { id: 'BAT', label: '打', x: 458, y: 312 }],
+            throwLine: { x1: 205, y1: 332, x2: 300, y2: 465 },
+            secondaryThrow: { x1: 300, y1: 465, x2: 432, y2: 325 }, routes: [],
+            bubbles: [{ x: 300, y: 465, text: '封殺擋分！讚！', color: '#16a34a' }]
+          }
+        ]
+      },
+      {
+        id: 13, cat: '3b',
+        shortTitle: '14. 三壘有人滾地',
+        title: '三壘有人：內野滾地球（不強迫進壘！跑者看球不能亂衝）',
+        chant: '「三壘有人不強迫！球打內野先看球，確定安全再搶分！」',
+        ruleTags: ['三壘不強迫進壘', '看球決定進壘'],
+        baserunning: [
+          {
+            runner: '三壘跑者', force: false,
+            action: '一、二壘沒人，你「不強迫進壘」！球打向內野手時，先看守備員有沒有要傳本壘；如果他看你一眼不傳本壘、選擇傳一壘時，再決定要不要衝或穩穩留三壘！',
+            mistake: '球剛打給投手或三壘手就盲目衝本壘，結果直接自投羅網被封殺在本壘前！'
+          },
+          {
+            runner: '打者', force: true,
+            action: '全力衝向一壘橘色安全壘包！',
+            mistake: '跑壘不積極！'
+          }
+        ],
+        roles: {
+          P: '接球先瞄三壘把跑者壓回三壘，果斷傳一壘', C: '守本壘大聲指揮並準備接回傳球', B1: '踩白壘接球後立刻回傳本壘防偷跑',
+          B2: '補二壘待命', B3: '守三壘壓迫跑者', SS: '補防游擊區',
+          LF: '往三壘後方補防', CF: '待命觀察', RF: '往一壘後方防暴傳'
+        },
+        quiz: {
+          question: '只有三壘有人，打者打出投手前滾地球！請問三壘跑者第一時間該怎麼做？',
+          correctKey: 'STAY',
+          targets: [
+            { key: 'STAY', x: 160, y: 325, label: '停在三壘看球' },
+            { key: 'H',    x: 300, y: 465, label: '立刻盲目衝本壘' },
+            { key: '2B',   x: 300, y: 185, label: '退回二壘' }
+          ],
+          correctMsg: '答對了！三壘有人不強迫進壘，球就在內野手手上時先停在三壘看球，才不會白白送出局！',
+          hints: { 'H': '球就在眼前的投手手上，現在硬衝本壘會立刻被傳本壘出局喔！', '2B': '不能往回退到二壘喔！穩穩踩在三壘包上！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '只有三壘有人，球打向投手前滾地球！小朋友注意：三壘跑者「不強迫進壘」，球就在眼前的投手手上，千萬不能盲目衝本壘送出局！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'R3', label: '跑3', x: 160, y: 325 }, { id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 300, y2: 335 },
+            routes: [{ x1: 290, y1: 460, x2: 448, y2: 325, type: 'run' }],
+            bubbles: [{ x: 160, y: 325, text: '先停三壘看球！', color: '#ea580c' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '投手接穩球先瞄一眼三壘，確認跑者乖乖停在三壘沒衝，立刻轉身傳一壘封殺打者！三壘跑者非常冷靜，保住了得分機會！',
+            ball: { x: 300, y: 335 },
+            defenders: pos({ P: { x: 300, y: 335 }, B1: { x: 432, y: 325 }, B3: { x: 160, y: 325 }, C: { x: 300, y: 465 } }),
+            runners: [{ id: 'R3', label: '跑3', x: 168, y: 332 }, { id: 'BAT', label: '打', x: 398, y: 372 }],
+            throwLine: { x1: 300, y1: 335, x2: 432, y2: 325 }, routes: [],
+            bubbles: [{ x: 432, y: 325, text: '傳一壘！', color: '#dc2626' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '一壘手接球封殺後立刻回傳本壘死球止血！跑壘小叮嚀：只有三壘有人打滾地，先看球不亂衝，才是最聰明的跑壘員！',
+            ball: { x: 432, y: 325 },
+            defenders: pos({ P: { x: 300, y: 335 }, B1: { x: 432, y: 325 }, B3: { x: 160, y: 325 }, C: { x: 300, y: 465 } }),
+            runners: [{ id: 'R3', label: '跑3', x: 160, y: 325 }, { id: 'BAT', label: '出局', x: 458, y: 312 }],
+            throwLine: { x1: 300, y1: 335, x2: 432, y2: 325 },
+            secondaryThrow: { x1: 432, y1: 325, x2: 300, y2: 465 }, routes: [],
+            bubbles: [{ x: 300, y: 465, text: '回本壘止血！', color: '#16a34a' }]
+          }
+        ]
+      },
+      {
+        id: 14, cat: '3b',
+        shortTitle: '15. 二三壘外野高飛球',
+        title: '二三壘有人：外野深遠高飛球（Tag-up 回踩再跑／高飛犧牲打）',
+        chant: '「深遠飛球先踩壘！球進手套立刻衝本壘，外野轉傳本壘擋分！」',
+        ruleTags: ['回踩再跑 (Tag-up)', '高飛犧牲打'],
+        baserunning: [
+          {
+            runner: '三壘跑者', force: false,
+            action: '球打到外野深處時，直接「踩在三壘包上」盯緊外野手！只要球一進外野手手套（被接殺），立刻全力衝回本壘得分！',
+            mistake: '還沒被接殺就提早離壘起跑，被裁判判違規或被傳回三壘封殺出局！'
+          },
+          {
+            runner: '二壘跑者', force: false,
+            action: '同樣踩在二壘包上等接殺，看球很深遠就可以順勢衝上三壘！',
+            mistake: '沒踩壘就起跑！'
+          }
+        ],
+        roles: {
+          P: '往本壘後方補位防暴傳', C: '站穩本壘接球阻止高飛犧牲打', B1: '守一壘觀察',
+          B2: '往中外野方向拉線轉傳 (Cut-off)', B3: '緊盯三壘跑者有無提早離壘', SS: '補二壘包待命',
+          LF: '往中外野後方補防漏接', CF: '穩穩接殺後，立刻快傳二壘手轉傳本壘', RF: '往中外野後方補防漏接'
+        },
+        quiz: {
+          question: '中外野手接殺高飛球了！三壘跑者踩壘後起跑衝本壘，要透過轉傳把球送到哪裡？',
+          correctKey: 'H',
+          targets: [
+            { key: 'H',  x: 300, y: 465, label: '本壘(擋得分)' },
+            { key: '3B', x: 160, y: 325, label: '三壘' },
+            { key: '1B', x: 432, y: 325, label: '一壘' }
+          ],
+          correctMsg: '滿分！接殺後立刻轉傳本壘，阻止對方靠高飛犧牲打得分！',
+          hints: { '3B': '跑者踩完三壘已經往「本壘」衝了，快傳本壘擋住他！', '1B': '打者已經被接殺出局囉！快傳本壘擋三壘跑者！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '二、三壘有人，打者擊出中外野深遠高飛球！三壘跑者不要跑一半，要直接「腳踩在三壘包上」盯緊球，準備等球一被接殺就衝回本壘得分！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'R2', label: '跑2', x: 300, y: 185 }, { id: 'R3', label: '跑3', x: 160, y: 325 }, { id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 300, y2: 95 },
+            routes: [{ x1: 160, y1: 325, x2: 300, y2: 465, type: 'run' }],
+            bubbles: [{ x: 160, y: 325, text: '踩壘等接殺！', color: '#ea580c' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '中外野手接殺出局！就在球進手套的那一瞬間，三壘跑者全力起跑衝本壘！這就是帥氣的「高飛犧牲打」！中外野手立刻傳給拉線的二壘手轉傳本壘！',
+            ball: { x: 300, y: 95 },
+            defenders: pos({ CF: { x: 300, y: 95 }, LF: { x: 225, y: 112 }, RF: { x: 375, y: 112 }, B2: { x: 300, y: 245 }, SS: { x: 270, y: 195 }, B3: { x: 160, y: 325 }, C: { x: 300, y: 465 }, P: { x: 328, y: 498 } }),
+            runners: [{ id: 'R2', label: '跑2', x: 245, y: 240 }, { id: 'R3', label: '跑3', x: 230, y: 395 }, { id: 'BAT', label: '出局', x: 420, y: 350 }],
+            throwLine: { x1: 300, y1: 95, x2: 300, y2: 245 },
+            routes: [
+              { x1: 360, y1: 218, x2: 300, y2: 245, type: 'cutoff' },
+              { x1: 300, y1: 325, x2: 328, y2: 498, type: 'backup' }
+            ],
+            bubbles: [{ x: 300, y: 95, text: '接殺！快傳本壘！', color: '#dc2626' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '球透過二壘手快速送達本壘！跑壘小叮嚀：外野高飛球要回壘「踩完再跑」才合法喔！另外提醒：部分樂樂棒賽制若有禁止高飛犧牲打，依大會規則為主！',
+            ball: { x: 300, y: 465 },
+            defenders: pos({ CF: { x: 300, y: 95 }, LF: { x: 225, y: 112 }, RF: { x: 375, y: 112 }, B2: { x: 300, y: 245 }, SS: { x: 270, y: 195 }, B3: { x: 160, y: 325 }, C: { x: 300, y: 465 }, P: { x: 328, y: 498 } }),
+            runners: [{ id: 'R2', label: '跑2', x: 165, y: 320 }, { id: 'R3', label: '得分?', x: 285, y: 452 }, { id: 'BAT', label: '出局', x: 420, y: 350 }],
+            throwLine: { x1: 300, y1: 245, x2: 300, y2: 465 }, routes: [],
+            bubbles: [{ x: 300, y: 465, text: '本壘大對決！', color: '#16a34a' }]
+          }
+        ]
+      },
+      {
+        id: 15, cat: '3b',
+        shortTitle: '16. 內野沖天炮',
+        title: '一二壘有人：內野沖天炮高飛球（原地踩穩原壘不亂跑！）',
+        chant: '「內野沖天炮，跑者腳黏在壘包上！大喊我接不撞車！」',
+        ruleTags: ['內野飛球踩穩原壘', '防雙殺'],
+        baserunning: [
+          {
+            runner: '一、二壘跑者', force: false,
+            action: '內野沖天炮幾乎一定會被接殺，而且離壘包超近！跑者雙腳直接「黏在原本的壘包上」千萬別亂跑，如果真的漏接落地再全力往前衝！',
+            mistake: '一打出去就傻傻往前衝，結果內野手一接殺順手踩壘直接變雙殺！'
+          },
+          {
+            runner: '打者', force: true,
+            action: '一樣要全力跑向一壘，萬一內野手漏接才能上壘！',
+            mistake: '打成沖天炮就氣餒不跑！'
+          }
+        ],
+        roles: {
+          P: '退開讓內野手接球並防漏', C: '大聲指揮誰去接球', B1: '守一壘看一壘跑者',
+          B2: '往二壘包移動待命', B3: '守三壘待命', SS: '大喊「我接！」雙手接殺沖天炮',
+          LF: '前壓防漏', CF: '前壓防漏', RF: '待命觀察'
+        },
+        quiz: {
+          question: '一、二壘有人，打者打出內野沖天炮！一、二壘跑者應該怎麼做最安全？',
+          correctKey: 'STAY',
+          targets: [
+            { key: 'STAY', x: 300, y: 185, label: '腳踩穩原本壘包' },
+            { key: '3B',   x: 160, y: 325, label: '全力往前衝' },
+            { key: 'H',    x: 300, y: 465, label: '衝回本壘' }
+          ],
+          correctMsg: '完全正確！內野沖天炮離壘包太近了，雙腳踩穩原壘等球落地再說，才不會被輕鬆雙殺！',
+          hints: { '3B': '內野沖天炮如果現在往前衝，一被接殺就會立刻被封殺原壘變雙殺喔！', 'H': '球就在內野上空，乖乖踩穩原本的壘包最安全！' }
+        },
+        steps: [
+          {
+            stageLabel: '【階段一：擊球瞬間】',
+            commentary: '哎呀！打成一顆高高的內野沖天炮！這時候一、二壘跑者千萬要把腳黏在原本的壘包上，絕對不可以亂跑，以免被輕鬆製造雙殺！',
+            ball: { x: 300, y: 465 }, defenders: pos(),
+            runners: [{ id: 'R1', label: '跑1', x: 448, y: 325 }, { id: 'R2', label: '跑2', x: 300, y: 185 }, { id: 'BAT', label: '打', x: 282, y: 465 }],
+            hitLine: { x1: 300, y1: 465, x2: 245, y2: 255 },
+            routes: [{ x1: 290, y1: 460, x2: 448, y2: 325, type: 'run' }],
+            bubbles: [{ x: 240, y: 218, text: '我接！都讓開！', color: '#ea580c' }]
+          },
+          {
+            stageLabel: '【階段二：守備處理與跑壘關鍵】',
+            commentary: '游擊手大喊「我接！」避免跟隊友撞在一起！一、二壘跑者非常聰明，雙腳穩穩踩在原本的壘包上盯緊球，隨時準備萬一漏接就起跑！',
+            ball: { x: 245, y: 255 },
+            defenders: pos({ SS: { x: 245, y: 255 }, P: { x: 315, y: 345 }, B2: { x: 300, y: 185 }, B1: { x: 432, y: 325 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 448, y: 325 }, { id: 'R2', label: '跑2', x: 300, y: 185 }, { id: 'BAT', label: '打', x: 398, y: 372 }],
+            routes: [],
+            bubbles: [{ x: 300, y: 185, text: '踩穩原壘！', color: '#0284c7' }]
+          },
+          {
+            stageLabel: '【階段三：結果與跑壘小叮嚀】',
+            commentary: '游擊手穩穩接殺沖天炮，打者出局！因為一、二壘跑者沒有亂跑，安全保住了得點圈攻勢！記住：內野高飛球，腳黏在壘包上最安全！',
+            ball: { x: 245, y: 255 },
+            defenders: pos({ SS: { x: 245, y: 255 }, P: { x: 315, y: 345 }, B2: { x: 300, y: 185 }, B1: { x: 432, y: 325 } }),
+            runners: [{ id: 'R1', label: '跑1', x: 448, y: 325 }, { id: 'R2', label: '跑2', x: 300, y: 185 }, { id: 'BAT', label: '出局', x: 458, y: 312 }],
+            routes: [],
+            bubbles: [{ x: 245, y: 255, text: '接殺出局！', color: '#16a34a' }]
+          }
+        ]
+      }
+    ];
+
+    /* ================= 應用程式狀態 ================= */
+    let currentCategory = 'all';
+    let currentScenarioIdx = 4; // 預設情境：第 5 題「一壘有人：一二壘間滾地球」
+    let currentStepIdx = 0;
+    let isPlaying = false;
+    let speedMultiplier = 1; // 1 = 正常, 0.5 = 教學慢速
+    let showRoutes = true;
+    let rightSubTab = 'baserunning';
+
+    // 語音解說員狀態 (Web Speech API)
+    let isTTSEnabled = true;
+    let ttsRate = 1.05; // 1.05 = 正常熱血, 0.82 = 低年級慢速
+    let isSpeakingNow = false;
+
+    // 隨堂小考狀態
+    let isQuizMode = false;
+    let isWaitingForQuiz = false;
+    let quizScoreCorrect = 0;
+    let quizScoreTotal = 0;
+    let currentQuizAnswered = false;
+
+    let animFrameId = null;
+    let animStartTime = null;
+    let pauseTimeoutId = null;
+
+    function easeInOutCubic(t) {
+      return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    }
+    function lerp(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    /* ================= Web Speech API 國語語音播報引擎 ================= */
+    function stopSpeech() {
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+      } catch (e) {}
+      setSpeakingVisual(false);
+    }
+
+    function setSpeakingVisual(active) {
+      isSpeakingNow = active;
+      const box = document.getElementById('commentator-box');
+      if (box) {
+        if (active) box.classList.add('speaking');
+        else box.classList.remove('speaking');
+      }
+    }
+
+    function speakText(text) {
+      if (!isTTSEnabled || !text) return;
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'zh-TW';
+        utter.rate = ttsRate;
+        utter.pitch = 1.08;
+
+        // 優先挑選台灣國語語音
+        const voices = window.speechSynthesis.getVoices();
+        const twVoice = voices.find(v => v.lang && (v.lang.includes('zh-TW') || v.lang.includes('zh_TW')))
+                     || voices.find(v => v.lang && v.lang.startsWith('zh'));
+        if (twVoice) utter.voice = twVoice;
+
+        utter.onstart = () => setSpeakingVisual(true);
+        utter.onend   = () => setSpeakingVisual(false);
+        utter.onerror = () => setSpeakingVisual(false);
+
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        setSpeakingVisual(false);
+      }
+    }
+
+    function toggleTTS() {
+      isTTSEnabled = !isTTSEnabled;
+      const btn = document.getElementById('btn-tts-toggle');
+      if (isTTSEnabled) {
+        btn.textContent = '🔊 語音解說：開';
+        btn.className = 'px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-black shadow-sm transition';
+        replayCurrentVoice();
+      } else {
+        stopSpeech();
+        btn.textContent = '🔇 語音解說：靜音';
+        btn.className = 'px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs sm:text-sm font-black transition';
+      }
+    }
+
+    function toggleTTSRate() {
+      const btn = document.getElementById('btn-tts-rate');
+      if (ttsRate > 0.95) {
+        ttsRate = 0.82;
+        btn.textContent = '🐢 語速：慢速(低年級)';
+        btn.classList.add('bg-amber-200');
+      } else {
+        ttsRate = 1.05;
+        btn.textContent = '⚡ 語速：正常';
+        btn.classList.remove('bg-amber-200');
+      }
+      if (isTTSEnabled) replayCurrentVoice();
+    }
+
+    function replayCurrentVoice() {
+      const sc = SCENARIOS[currentScenarioIdx];
+      const step = sc.steps[currentStepIdx];
+      speakText(step.commentary);
+    }
+
+    /* ================= Web Audio API 合成音效 & 紙花特效 ================= */
+    let audioCtx = null;
+    function getAudioCtx() {
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      } catch (e) { return null; }
+    }
+
+    function playSuccessSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.08);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime + i * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.08 + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.08);
+        osc.stop(ctx.currentTime + i * 0.08 + 0.3);
+      });
+    }
+
+    function playHintSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(280, ctx.currentTime);
+      osc.frequency.linearRampToValueAtTime(220, ctx.currentTime + 0.18);
+      gain.gain.setValueAtTime(0.14, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.24);
+    }
+
+    function launchConfetti() {
+      const canvas = document.getElementById('confetti-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+      const colors = ['#facc15', '#ef4444', '#38bdf8', '#4ade80', '#f97316', '#a855f7'];
+      const particles = Array.from({ length: 65 }, () => ({
+        x: canvas.width / 2 + (Math.random() - 0.5) * 120,
+        y: canvas.height / 2,
+        vx: (Math.random() - 0.5) * 11,
+        vy: -Math.random() * 10 - 3,
+        size: Math.random() * 7 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rot: Math.random() * 360,
+        vrot: (Math.random() - 0.5) * 12,
+        life: 1
+      }));
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let alive = false;
+        particles.forEach(p => {
+          p.x += p.vx; p.y += p.vy; p.vy += 0.32; p.rot += p.vrot; p.life -= 0.016;
+          if (p.life > 0) {
+            alive = true;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.translate(p.x, p.y);
+            ctx.rotate((p.rot * Math.PI) / 180);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+            ctx.restore();
+          }
+        });
+        if (alive) requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      requestAnimationFrame(draw);
+    }
+
+    /* ================= 主分頁與右側子分頁切換 ================= */
+    function switchMainView(viewName) {
+      stopAnimation();
+      stopSpeech();
+      const animView = document.getElementById('view-animation');
+      const planView = document.getElementById('view-plan');
+      const tabAnim = document.getElementById('tab-animation');
+      const tabPlan = document.getElementById('tab-plan');
+
+      if (viewName === 'animation') {
+        animView.classList.remove('hidden');
+        planView.classList.add('hidden');
+        tabAnim.className = 'flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm sm:text-base font-black transition-all bg-white text-emerald-800 shadow';
+        tabPlan.className = 'flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm sm:text-base font-black transition-all text-white hover:bg-white/15';
+      } else {
+        animView.classList.add('hidden');
+        planView.classList.remove('hidden');
+        tabPlan.className = 'flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm sm:text-base font-black transition-all bg-white text-emerald-800 shadow';
+        tabAnim.className = 'flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm sm:text-base font-black transition-all text-white hover:bg-white/15';
+      }
+    }
+
+    function switchRightSubTab(tab) {
+      rightSubTab = tab;
+      const btnB = document.getElementById('subtab-baserunning');
+      const btnD = document.getElementById('subtab-defense');
+      const panB = document.getElementById('subpanel-baserunning');
+      const panD = document.getElementById('subpanel-defense');
+
+      if (tab === 'baserunning') {
+        panB.classList.remove('hidden');
+        panD.classList.add('hidden');
+        btnB.className = 'py-2 px-2 rounded-xl text-sm font-black transition-all bg-orange-500 text-white shadow';
+        btnD.className = 'py-2 px-2 rounded-xl text-sm font-black transition-all text-slate-600 hover:bg-white';
+      } else {
+        panD.classList.remove('hidden');
+        panB.classList.add('hidden');
+        btnD.className = 'py-2 px-2 rounded-xl text-sm font-black transition-all bg-sky-600 text-white shadow';
+        btnB.className = 'py-2 px-2 rounded-xl text-sm font-black transition-all text-slate-600 hover:bg-white';
+      }
+    }
+
+    function toggleRoutesVisibility() {
+      showRoutes = !showRoutes;
+      const btn = document.getElementById('btn-toggle-routes');
+      btn.textContent = showRoutes ? '👁️ 路線顯示：開' : '🙈 路線顯示：關';
+      renderFieldState(SCENARIOS[currentScenarioIdx].steps[currentStepIdx], isWaitingForQuiz);
+    }
+
+    /* ================= 渲染分類、情境與步驟按鈕 ================= */
+    function renderCategoryFilters() {
+      document.getElementById('category-filters').innerHTML = CATEGORIES.map(c => {
+        const active = c.id === currentCategory;
+        return `
+          <button onclick="selectCategory('${c.id}')"
+            class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-black transition-all border ${
+              active ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+            }">${c.label}</button>
+        `;
+      }).join('');
+    }
+
+    function selectCategory(catId) {
+      currentCategory = catId;
+      renderCategoryFilters();
+      const filtered = SCENARIOS.filter(s => catId === 'all' || s.cat === catId);
+      if (filtered.length > 0 && !filtered.some(s => s.id === currentScenarioIdx)) {
+        selectScenario(filtered[0].id);
+      } else {
+        renderScenarioTabs();
+      }
+    }
+
+    function renderScenarioTabs() {
+      const filtered = SCENARIOS.filter(s => currentCategory === 'all' || s.cat === currentCategory);
+      document.getElementById('scenario-tabs').innerHTML = filtered.map(sc => {
+        const active = sc.id === currentScenarioIdx;
+        return `
+          <button onclick="selectScenario(${sc.id})"
+            class="shrink-0 px-3 py-2 rounded-xl text-xs sm:text-sm font-black transition-all border-2 ${
+              active ? 'bg-emerald-600 text-white border-emerald-600 shadow-md' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50 hover:border-emerald-300'
+            }">${sc.shortTitle}</button>
+        `;
+      }).join('');
+    }
+
+    function renderStepIndicators() {
+      const labels = ['1. 擊球瞬間', '2. 守備與跑壘關鍵', '3. 結果與小叮嚀'];
+      document.getElementById('step-indicators').innerHTML = labels.map((label, idx) => {
+        const active = idx === currentStepIdx;
+        const passed = idx < currentStepIdx;
+        return `
+          <button onclick="jumpToStep(${idx})"
+            class="py-2 px-1.5 rounded-xl text-xs sm:text-sm font-black transition-all border-2 text-center ${
+              active ? 'bg-sky-600 text-white border-sky-600 shadow'
+              : passed ? 'bg-sky-50 text-sky-800 border-sky-200'
+              : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+            }">${label}</button>
+        `;
+      }).join('');
+    }
+
+    /* ================= 更新解說員與右側面板 ================= */
+    function updateTeachingPanel(shouldSpeak = false) {
+      const sc = SCENARIOS[currentScenarioIdx];
+      const step = sc.steps[currentStepIdx];
+
+      document.getElementById('badge-category').textContent = `${CAT_NAMES[sc.cat]}｜情境 ${sc.id + 1}/16`;
+      document.getElementById('badge-step-num').textContent = `階段 ${currentStepIdx + 1} / 3`;
+      document.getElementById('panel-title').textContent = sc.title;
+      document.getElementById('panel-chant').textContent = sc.chant;
+
+      // 更新解說員播報台
+      document.getElementById('commentator-stage-label').textContent = step.stageLabel;
+      document.getElementById('commentator-text').textContent = step.commentary;
+      document.getElementById('rule-tags').innerHTML = sc.ruleTags.map(tag => `
+        <span class="px-2 py-0.5 rounded-full bg-orange-500 text-white text-xs font-black shadow-sm"># ${tag}</span>
+      `).join('');
+
+      // 子分頁 A：跑壘狀況剖析
+      document.getElementById('subpanel-baserunning').innerHTML = sc.baserunning.map(b => `
+        <div class="rounded-2xl border-2 ${b.force ? 'border-orange-200 bg-orange-50/70' : 'border-sky-200 bg-sky-50/70'} p-3 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-black text-base text-slate-900">🏃 ${b.runner}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${
+              b.force ? 'bg-rose-500 text-white' : 'bg-sky-600 text-white'
+            }">${b.force ? '⚡ 強迫進壘' : '👀 不強迫進壘'}</span>
+          </div>
+          <div class="text-sm text-slate-800 font-bold leading-relaxed">
+            <span class="text-emerald-700 font-black">✅ 正確動作：</span>${b.action}
+          </div>
+          <div class="text-xs sm:text-sm text-rose-900 bg-rose-100/80 rounded-xl p-2 font-medium leading-relaxed">
+            <span class="font-black">⚠️ 最常犯地雷：</span>${b.mistake}
+          </div>
+        </div>
+      `).join('');
+
+      // 子分頁 B：全隊 9 人任務
+      const roleOrder = [['P','投'],['C','捕'],['B1','一'],['B2','二'],['B3','三'],['SS','游'],['LF','左'],['CF','中'],['RF','右']];
+      document.getElementById('roles-grid').innerHTML = roleOrder.map(([key, label]) => `
+        <div class="flex items-start gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2">
+          <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5">${label}</span>
+          <span class="text-slate-700 font-bold leading-snug">${sc.roles[key]}</span>
+        </div>
+      `).join('');
+
+      renderStepIndicators();
+      if (shouldSpeak) speakText(step.commentary);
+    }
+
+    /* ================= 渲染 SVG 球場物件 ================= */
+    function renderFieldState(stateObj, hideThrowForQuiz = false) {
+      const trailsLayer = document.getElementById('layer-trails');
+      const playersLayer = document.getElementById('layer-players');
+      const bubblesLayer = document.getElementById('layer-bubbles');
+      const ballCircle = document.getElementById('ball-circle');
+      const ballGlow = document.getElementById('ball-glow');
+
+      let trailsHTML = '';
+
+      if (showRoutes) {
+        if (stateObj.routes && stateObj.routes.length > 0) {
+          stateObj.routes.forEach(r => {
+            if (r.type === 'cover') {
+              trailsHTML += `<line x1="${r.x1}" y1="${r.y1}" x2="${r.x2}" y2="${r.y2}" stroke="#38bdf8" stroke-width="3.2" stroke-dasharray="6 4" marker-end="url(#arrowBlue)" opacity="0.95" />`;
+            } else if (r.type === 'cutoff') {
+              trailsHTML += `<line x1="${r.x1}" y1="${r.y1}" x2="${r.x2}" y2="${r.y2}" stroke="#facc15" stroke-width="3.6" stroke-dasharray="7 4" marker-end="url(#arrowYellow)" opacity="0.95" />`;
+            } else if (r.type === 'backup') {
+              trailsHTML += `<line x1="${r.x1}" y1="${r.y1}" x2="${r.x2}" y2="${r.y2}" stroke="#4ade80" stroke-width="3" stroke-dasharray="3 5" marker-end="url(#arrowGreen)" opacity="0.9" />`;
+            } else if (r.type === 'run') {
+              trailsHTML += `<line x1="${r.x1}" y1="${r.y1}" x2="${r.x2}" y2="${r.y2}" stroke="#fb923c" stroke-width="3.4" stroke-dasharray="6 4" marker-end="url(#arrowOrange)" opacity="0.95" />`;
+            }
+          });
+        }
+
+        if (stateObj.hitLine) {
+          const h = stateObj.hitLine;
+          trailsHTML += `<line x1="${h.x1}" y1="${h.y1}" x2="${h.x2}" y2="${h.y2}" stroke="#ef4444" stroke-width="4" stroke-linecap="round" marker-end="url(#arrowRed)" opacity="0.88" />`;
+        }
+
+        if (stateObj.throwLine && !hideThrowForQuiz) {
+          const t = stateObj.throwLine;
+          trailsHTML += `
+            <line x1="${t.x1}" y1="${t.y1}" x2="${t.x2}" y2="${t.y2}" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" opacity="0.55" />
+            <line x1="${t.x1}" y1="${t.y1}" x2="${t.x2}" y2="${t.y2}" stroke="#ef4444" stroke-width="4.5" stroke-linecap="round" class="throw-arrow-anim" marker-end="url(#arrowRed)" />
+          `;
+        }
+
+        if (stateObj.secondaryThrow && !hideThrowForQuiz) {
+          const s = stateObj.secondaryThrow;
+          trailsHTML += `<line x1="${s.x1}" y1="${s.y1}" x2="${s.x2}" y2="${s.y2}" stroke="#fca5a5" stroke-width="3.2" stroke-dasharray="6 6" marker-end="url(#arrowRed)" opacity="0.9" />`;
+        }
+      }
+      trailsLayer.innerHTML = trailsHTML;
+
+      // 守備員 + 跑壘員
+      let playersHTML = '';
+      Object.values(stateObj.defenders).forEach(def => {
+        playersHTML += `
+          <g transform="translate(${def.x}, ${def.y})" filter="url(#dropShadow)">
+            <circle r="15" fill="#1d4ed8" stroke="#ffffff" stroke-width="2.5" />
+            <text y="5" text-anchor="middle" fill="#ffffff" font-size="14" font-weight="900">${def.label}</text>
+          </g>
+        `;
+      });
+
+      stateObj.runners.forEach(run => {
+        const isOut = run.label === '出局';
+        const fill = isOut ? '#64748b' : '#f97316';
+        playersHTML += `
+          <g transform="translate(${run.x}, ${run.y})" filter="url(#dropShadow)">
+            <circle r="14" fill="${fill}" stroke="#ffffff" stroke-width="2.5" />
+            <text y="4.5" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="900">${run.label}</text>
+          </g>
+        `;
+      });
+      playersLayer.innerHTML = playersHTML;
+
+      ballCircle.setAttribute('cx', stateObj.ball.x);
+      ballCircle.setAttribute('cy', stateObj.ball.y);
+      ballGlow.setAttribute('cx', stateObj.ball.x);
+      ballGlow.setAttribute('cy', stateObj.ball.y);
+
+      let bubblesHTML = '';
+      if (stateObj.bubbles && stateObj.bubbles.length > 0 && !hideThrowForQuiz) {
+        stateObj.bubbles.forEach(b => {
+          const textWidth = Math.max(66, b.text.length * 14 + 18);
+          const bx = Math.min(Math.max(b.x, textWidth / 2 + 8), 600 - textWidth / 2 - 8);
+          const by = Math.max(b.y - 24, 34);
+          bubblesHTML += `
+            <g class="speech-pop" transform="translate(${bx}, ${by})" filter="url(#dropShadow)">
+              <rect x="${-textWidth / 2}" y="-26" width="${textWidth}" height="24" rx="12" fill="${b.color || '#0f172a'}" stroke="#ffffff" stroke-width="1.8" />
+              <text y="-10" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="900">${b.text}</text>
+            </g>
+          `;
+        });
+      }
+      bubblesLayer.innerHTML = bubblesHTML;
+    }
+
+    /* ================= 隨堂小考模式邏輯 ================= */
+    function showQuizTargets() {
+      isWaitingForQuiz = true;
+      currentQuizAnswered = false;
+      const quiz = SCENARIOS[currentScenarioIdx].quiz;
+
+      document.getElementById('quiz-question-text').textContent = `隨堂小考：${quiz.question}`;
+      document.getElementById('quiz-banner').classList.remove('hidden');
+      const layer = document.getElementById('layer-quiz-targets');
+      layer.classList.remove('hidden');
+
+      layer.innerHTML = quiz.targets.map(t => `
+        <g onclick="handleQuizAnswer('${t.key}')" style="cursor: pointer;">
+          <circle cx="${t.x}" cy="${t.y}" r="30" fill="#facc15" opacity="0.38" class="quiz-pulse" />
+          <circle cx="${t.x}" cy="${t.y}" r="23" fill="none" stroke="#fef08a" stroke-width="3.5" stroke-dasharray="5 3" />
+          <rect x="${t.x - 36}" y="${t.y + 18}" width="72" height="20" rx="10" fill="#0f172a" stroke="#facc15" stroke-width="1.5" />
+          <text x="${t.x}" y="${t.y + 32}" text-anchor="middle" fill="#fef08a" font-size="11" font-weight="900">${t.label}</text>
+        </g>
+      `).join('');
+
+      speakText(`隨堂小考時間！${quiz.question}`);
+    }
+
+    function hideQuizTargets() {
+      isWaitingForQuiz = false;
+      document.getElementById('quiz-banner').classList.add('hidden');
+      document.getElementById('layer-quiz-targets').classList.add('hidden');
+    }
+
+    function showQuizFeedback(msg, isCorrect) {
+      const box = document.getElementById('quiz-feedback');
+      const text = document.getElementById('quiz-feedback-text');
+      box.classList.remove('hidden', 'bg-emerald-500', 'text-white', 'border-emerald-200', 'bg-amber-100', 'text-amber-950', 'border-amber-400');
+      if (isCorrect) box.classList.add('bg-emerald-500', 'text-white', 'border-emerald-200');
+      else box.classList.add('bg-amber-100', 'text-amber-950', 'border-amber-400');
+      text.textContent = msg;
+    }
+
+    function hideQuizFeedback() {
+      document.getElementById('quiz-feedback').classList.add('hidden');
+    }
+
+    function updateScoreboardUI() {
+      document.getElementById('score-correct').textContent = quizScoreCorrect;
+      document.getElementById('score-total').textContent = quizScoreTotal;
+    }
+
+    function resetQuizScore() {
+      quizScoreCorrect = 0; quizScoreTotal = 0; updateScoreboardUI();
+    }
+
+    function handleQuizAnswer(key) {
+      const quiz = SCENARIOS[currentScenarioIdx].quiz;
+      if (key === quiz.correctKey) {
+        if (!currentQuizAnswered) {
+          quizScoreCorrect++; quizScoreTotal++; currentQuizAnswered = true; updateScoreboardUI();
+        }
+        playSuccessSound();
+        launchConfetti();
+        hideQuizTargets();
+        showQuizFeedback(`🎉 ${quiz.correctMsg}`, true);
+        speakText(quiz.correctMsg);
+        animateBetweenSteps(1, 2, () => {
+          currentStepIdx = 2;
+          updateTeachingPanel(false);
+          renderFieldState(SCENARIOS[currentScenarioIdx].steps[2], false);
+        });
+      } else {
+        if (!currentQuizAnswered) {
+          quizScoreTotal++; currentQuizAnswered = true; updateScoreboardUI();
+        }
+        playHintSound();
+        const hint = quiz.hints[key] || '再想想看，哪個選擇最能抓出局或安全跑壘呢？';
+        showQuizFeedback(`🤔 ${hint}`, false);
+        speakText(hint);
+      }
+    }
+
+    function skipQuizAndPlay() {
+      hideQuizTargets();
+      hideQuizFeedback();
+      animateBetweenSteps(1, 2, () => {
+        currentStepIdx = 2;
+        updateTeachingPanel(true);
+        renderFieldState(SCENARIOS[currentScenarioIdx].steps[2], false);
+      });
+    }
+
+    /* ================= 3 階段動畫播放引擎 ================= */
+    function animateBetweenSteps(fromIdx, toIdx, onComplete) {
+      const sc = SCENARIOS[currentScenarioIdx];
+      const fromState = sc.steps[fromIdx];
+      const toState = sc.steps[toIdx];
+      const duration = 1450 / speedMultiplier;
+      animStartTime = null;
+
+      function frame(timestamp) {
+        if (!animStartTime) animStartTime = timestamp;
+        const elapsed = timestamp - animStartTime;
+        const rawT = Math.min(elapsed / duration, 1);
+        const t = easeInOutCubic(rawT);
+
+        const interpBall = {
+          x: lerp(fromState.ball.x, toState.ball.x, t),
+          y: lerp(fromState.ball.y, toState.ball.y, t)
+        };
+
+        const interpDefenders = {};
+        Object.keys(fromState.defenders).forEach(key => {
+          const dFrom = fromState.defenders[key];
+          const dTo = toState.defenders[key];
+          interpDefenders[key] = { label: dTo.label, x: lerp(dFrom.x, dTo.x, t), y: lerp(dFrom.y, dTo.y, t) };
+        });
+
+        const interpRunners = fromState.runners.map((rFrom, idx) => {
+          const rTo = toState.runners[idx] || rFrom;
+          return { id: rTo.id, label: rawT > 0.85 ? rTo.label : rFrom.label, x: lerp(rFrom.x, rTo.x, t), y: lerp(rFrom.y, rTo.y, t) };
+        });
+
+        const hideThrow = isQuizMode && toIdx === 1;
+
+        renderFieldState({
+          ball: interpBall,
+          defenders: interpDefenders,
+          runners: interpRunners,
+          hitLine: toState.hitLine,
+          throwLine: rawT > 0.15 ? toState.throwLine : fromState.throwLine,
+          secondaryThrow: rawT > 0.7 ? toState.secondaryThrow : null,
+          routes: toState.routes,
+          bubbles: []
+        }, hideThrow);
+
+        if (rawT < 1) {
+          animFrameId = requestAnimationFrame(frame);
+        } else {
+          animFrameId = null;
+          if (onComplete) onComplete();
+        }
+      }
+      animFrameId = requestAnimationFrame(frame);
+    }
+
+    function playNextSequence() {
+      if (!isPlaying) return;
+      if (currentStepIdx >= 2) {
+        stopAnimation();
+        return;
+      }
+      const nextIdx = currentStepIdx + 1;
+      animateBetweenSteps(currentStepIdx, nextIdx, () => {
+        currentStepIdx = nextIdx;
+
+        // 隨堂小考：在階段 2 (關鍵決策瞬間) 暫停提問
+        if (isQuizMode && currentStepIdx === 1) {
+          stopAnimation();
+          updateTeachingPanel(false);
+          renderFieldState(SCENARIOS[currentScenarioIdx].steps[1], true);
+          showQuizTargets();
+          return;
+        }
+
+        updateTeachingPanel(true);
+        renderFieldState(SCENARIOS[currentScenarioIdx].steps[currentStepIdx], false);
+
+        if (isPlaying && currentStepIdx < 2) {
+          const waitTime = isTTSEnabled ? (3800 / speedMultiplier) : (1500 / speedMultiplier);
+          pauseTimeoutId = setTimeout(() => playNextSequence(), waitTime);
+        } else {
+          stopAnimation();
+        }
+      });
+    }
+
+    function stopAnimation() {
+      isPlaying = false;
+      if (animFrameId) { cancelAnimationFrame(animFrameId); animFrameId = null; }
+      if (pauseTimeoutId) { clearTimeout(pauseTimeoutId); pauseTimeoutId = null; }
+      updatePlayButtonUI();
+    }
+
+    function updatePlayButtonUI() {
+      const icon = document.getElementById('play-icon');
+      const text = document.getElementById('play-text');
+      const btn = document.getElementById('btn-play-pause');
+      if (isPlaying) {
+        icon.textContent = '⏸';
+        text.textContent = '暫停';
+        btn.classList.replace('bg-emerald-600', 'bg-amber-500');
+        btn.classList.replace('hover:bg-emerald-700', 'hover:bg-amber-600');
+      } else {
+        icon.textContent = '▶';
+        text.textContent = currentStepIdx === 2 ? '重新播放' : '播放全部';
+        btn.classList.replace('bg-amber-500', 'bg-emerald-600');
+        btn.classList.replace('hover:bg-amber-600', 'hover:bg-emerald-700');
+      }
+    }
+
+    /* ================= 使用者控制 ================= */
+    function togglePlay() {
+      hideQuizFeedback();
+      if (isWaitingForQuiz) { skipQuizAndPlay(); return; }
+      if (isPlaying) {
+        stopAnimation();
+        stopSpeech();
+      } else {
+        if (currentStepIdx >= 2) {
+          currentStepIdx = 0;
+          updateTeachingPanel(true);
+          renderFieldState(SCENARIOS[currentScenarioIdx].steps[0], false);
+        } else if (currentStepIdx === 0) {
+          replayCurrentVoice();
+        }
+        isPlaying = true;
+        updatePlayButtonUI();
+        const waitFirst = isTTSEnabled ? (2600 / speedMultiplier) : 450;
+        pauseTimeoutId = setTimeout(() => playNextSequence(), waitFirst);
+      }
+    }
+
+    function replayScenario() {
+      stopAnimation();
+      stopSpeech();
+      hideQuizTargets();
+      hideQuizFeedback();
+      currentStepIdx = 0;
+      updateTeachingPanel(true);
+      renderFieldState(SCENARIOS[currentScenarioIdx].steps[0], false);
+      isPlaying = true;
+      updatePlayButtonUI();
+      const waitFirst = isTTSEnabled ? (2600 / speedMultiplier) : 450;
+      pauseTimeoutId = setTimeout(() => playNextSequence(), waitFirst);
+    }
+
+    function prevStep() {
+      stopAnimation();
+      stopSpeech();
+      hideQuizTargets();
+      hideQuizFeedback();
+      if (currentStepIdx > 0) {
+        currentStepIdx--;
+        updateTeachingPanel(true);
+        renderFieldState(SCENARIOS[currentScenarioIdx].steps[currentStepIdx], false);
+      }
+    }
+
+    function nextStep() {
+      stopAnimation();
+      stopSpeech();
+      hideQuizFeedback();
+      if (isWaitingForQuiz) { skipQuizAndPlay(); return; }
+      if (currentStepIdx < 2) {
+        const nextIdx = currentStepIdx + 1;
+        animateBetweenSteps(currentStepIdx, nextIdx, () => {
+          currentStepIdx = nextIdx;
+          if (isQuizMode && currentStepIdx === 1) {
+            updateTeachingPanel(false);
+            renderFieldState(SCENARIOS[currentScenarioIdx].steps[1], true);
+            showQuizTargets();
+          } else {
+            updateTeachingPanel(true);
+            renderFieldState(SCENARIOS[currentScenarioIdx].steps[currentStepIdx], false);
+          }
+        });
+      }
+    }
+
+    function jumpToStep(idx) {
+      stopAnimation();
+      stopSpeech();
+      hideQuizTargets();
+      hideQuizFeedback();
+      currentStepIdx = idx;
+      if (isQuizMode && currentStepIdx === 1) {
+        updateTeachingPanel(false);
+        renderFieldState(SCENARIOS[currentScenarioIdx].steps[1], true);
+        showQuizTargets();
+      } else {
+        updateTeachingPanel(true);
+        renderFieldState(SCENARIOS[currentScenarioIdx].steps[currentStepIdx], false);
+      }
+    }
+
+    function selectScenario(idx) {
+      stopAnimation();
+      stopSpeech();
+      hideQuizTargets();
+      hideQuizFeedback();
+      currentScenarioIdx = idx;
+      currentStepIdx = 0;
+      renderScenarioTabs();
+      updateTeachingPanel(false);
+      renderFieldState(SCENARIOS[currentScenarioIdx].steps[0], false);
+    }
+
+    function toggleSpeed() {
+      const btn = document.getElementById('btn-speed');
+      if (speedMultiplier === 1) {
+        speedMultiplier = 0.5;
+        btn.textContent = '⚡ 動畫正常 (1.0x)';
+        btn.classList.add('bg-sky-600', 'text-white', 'border-sky-600');
+        btn.classList.remove('bg-sky-50', 'text-sky-800', 'border-sky-200');
+      } else {
+        speedMultiplier = 1;
+        btn.textContent = '🐢 動畫慢速 (0.5x)';
+        btn.classList.remove('bg-sky-600', 'text-white', 'border-sky-600');
+        btn.classList.add('bg-sky-50', 'text-sky-800', 'border-sky-200');
+      }
+    }
+
+    function toggleQuizMode() {
+      isQuizMode = !isQuizMode;
+      const btn = document.getElementById('btn-quiz');
+      const txt = document.getElementById('quiz-btn-text');
+      const sb = document.getElementById('quiz-scoreboard');
+
+      if (isQuizMode) {
+        txt.textContent = '隨堂小考：開';
+        btn.classList.remove('bg-amber-50', 'text-amber-900', 'border-amber-300');
+        btn.classList.add('bg-amber-400', 'text-slate-950', 'border-amber-500', 'shadow-md');
+        sb.classList.remove('hidden'); sb.classList.add('flex');
+      } else {
+        txt.textContent = '隨堂小考：關';
+        btn.classList.add('bg-amber-50', 'text-amber-900', 'border-amber-300');
+        btn.classList.remove('bg-amber-400', 'text-slate-950', 'border-amber-500', 'shadow-md');
+        sb.classList.add('hidden'); sb.classList.remove('flex');
+        hideQuizTargets();
+        hideQuizFeedback();
+        renderFieldState(SCENARIOS[currentScenarioIdx].steps[currentStepIdx], false);
+      }
+    }
+
+    /* ================= 初始化 ================= */
+    window.onload = function () {
+      // 預先載入瀏覽器語音列表
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.getVoices();
+      }
+      renderCategoryFilters();
+      renderScenarioTabs();
+      updateTeachingPanel(false);
+      renderFieldState(SCENARIOS[currentScenarioIdx].steps[0], false);
+    };
+  </script>
+</body>
+</html>
